@@ -125,7 +125,7 @@
   transition: transform 160ms ease;
 }
 .fa-calibration[open] > summary::after { transform: rotate(45deg); }
-.fa-calibration-body { display: grid; gap: 12px; padding: 12px; border-top: 1px solid var(--border); }
+.fa-calibration-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; border-top: 1px solid var(--border); }
 .fa-insight { padding: 8px 10px; border-inline-start: 2px solid var(--accent-border); background: var(--surface-elevated); border-radius: 6px; }
 .fa-insight p + p { margin-top: 6px; }
 .fa-detected ul { list-style: none; padding: 0; }
@@ -141,8 +141,8 @@
 .fa-detected li span { color: var(--text-secondary); }
 .fa-test-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .fa-fields { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
-.fa-field { display: grid; align-content: start; gap: 5px; flex: 1 1 160px; min-width: 0; }
-.fa-field > span { color: var(--text-secondary); font-size: 12px; font-weight: 700; }
+.fa-field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 5px; flex: 1 1 160px; min-width: 0; }
+.fa-field > span:first-child { color: var(--text-secondary); font-size: 12px; font-weight: 700; }
 .fa .fa-field :is(input, select) {
   width: 100%;
   min-width: 0;
@@ -164,6 +164,15 @@
 }
 .fa .fa-notice:empty { position: absolute; }
 .fa :is(summary, input, select, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.fa-field:has(.fa-date-control) { flex-basis: 180px; }
+.fa-date-control {
+  /* Keep the native date segments inside the field without replacing the picker. */
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+.fa-date-control input { display: block; max-inline-size: 100%; }
+.fa-date-control:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.fa .fa-date-control input:focus-visible { outline: none; }
 @media (hover: hover) {
   .fa-calibration > summary:hover { background: var(--surface-elevated); }
 }

@@ -184,7 +184,11 @@ export default function FitnessAgeCard() {
           <p>GRIND uses your birth date and sex to compare your fitness with people in your age group.</p>
         </div>
         <div className="fa-fields">
-          <Field label="Birth date"><Input type="date" value={profile.birth_date} onChange={e => setProfile(p => ({ ...p, birth_date: e.target.value }))} /></Field>
+          <Field label="Birth date">
+            <span className="fa-date-control">
+              <Input type="date" value={profile.birth_date} onChange={e => setProfile(p => ({ ...p, birth_date: e.target.value }))} />
+            </span>
+          </Field>
           <Field label="Sex">
             <select value={profile.sex} onChange={e => setProfile(p => ({ ...p, sex: e.target.value as 'male' | 'female' }))}>
               <option value="male">Male</option>
@@ -294,7 +298,11 @@ export default function FitnessAgeCard() {
                     {(Object.keys(CAL_LABEL) as CalKind[]).map(k => <option key={k} value={k}>{CAL_LABEL[k]}</option>)}
                   </select>
                 </Field>
-                <Field label="Date"><Input type="date" value={cal.date} max={localDateKey()} onChange={e => setCal(c => ({ ...c, date: e.target.value }))} /></Field>
+                <Field label="Date">
+                  <span className="fa-date-control">
+                    <Input type="date" value={cal.date} max={localDateKey()} onChange={e => setCal(c => ({ ...c, date: e.target.value }))} />
+                  </span>
+                </Field>
                 <Field label="Result"><Input value={cal.a} placeholder={placeholder} inputMode={cal.kind === 'run_5k' ? 'text' : 'decimal'} onChange={e => setCal(c => ({ ...c, a: e.target.value }))} /></Field>
               </div>
               <p>

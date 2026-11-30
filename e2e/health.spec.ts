@@ -68,6 +68,58 @@ test('Fitness age preview links to the Profile estimate from a narrow screen', a
   expect(await noOverflow(page)).toBe(true)
 })
 
+test('Fitness age date fields fit their frames and accept changes on narrow screens', async ({ page }) => {
+  const entry = buildSync({
+    stdin: {
+      contents: `import { createRoot } from 'react-dom/client'
+        import FitnessAgeCard from './src/app/(app)/profile/FitnessAgeCard'
+        createRoot(document.getElementById('root')).render(<FitnessAgeCard />)`,
+      loader: 'tsx', resolveDir: process.cwd(),
+    },
+    bundle: true, write: false, format: 'iife', jsx: 'automatic',
+    tsconfig: 'tsconfig.json', loader: { '.css': 'empty' },
+  }).outputFiles[0].text
+  const fitnessCss = readFileSync('src/app/(app)/profile/fitness-age.css', 'utf8')
+  let setup = true
+  await page.route('https://fitness.test/**', route => {
+    if (new URL(route.request().url()).pathname === '/api/fitness-age') {
+      return route.fulfill({ json: setup
+        ? { ok: false, reason: 'no_profile', profile: null }
+        : {
+          ok: true, profile: { birth_date: '1990-01-01', sex: 'male', height_cm: null },
+          result: { age: 36, grind: null, cardio: null, strength: null, recovery: null, autoCalibrations: [], calibrate: {} },
+        },
+      })
+    }
+    return route.fulfill({
+      contentType: 'text/html',
+      body: `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}${fitnessCss}body{overflow:auto!important;height:auto!important}</style></head><body><div id="root" class="page" style="padding:16px"></div></body></html>`,
+    })
+  })
+
+  for (const label of ['Birth date', 'Date']) {
+    await page.goto('https://fitness.test/')
+    await page.addScriptTag({ content: entry })
+    const field = page.getByLabel(label, { exact: true })
+    await expect(field).toBeVisible()
+
+    for (const width of [320, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await field.evaluate(input => {
+        const frame = input.closest('label')!.getBoundingClientRect()
+        const box = input.getBoundingClientRect()
+        const card = input.closest('section')!.getBoundingClientRect()
+        return box.width > 0 && box.left >= frame.left && box.right <= frame.right + 1 && box.right < card.right
+      })).toBe(true)
+      expect(await noOverflow(page)).toBe(true)
+    }
+
+    await field.fill('2000-07-15')
+    await expect(field).toHaveValue('2000-07-15')
+    setup = false
+  }
+})
+
 for (const width of [320, 390, 430, 768, 1280])
   for (const light of [false, true]) {
     test(`overview ${width}px ${light ? 'light' : 'dark'}`, async ({ page }, info) => {
