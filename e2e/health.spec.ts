@@ -293,21 +293,62 @@ test('Settings: a Garmin export zip is previewed and imported in batches through
     return route.fulfill({ status: 401, contentType: 'application/json', body: '{}' })
   })
   await page.setViewportSize({ width: 390, height: 844 })
+  let scopes: string[] = []
   await page.route('https://settings.test/**', route => {
-    const path = new URL(route.request().url()).pathname
+    const { pathname: path } = new URL(route.request().url())
     if (path === '/fixtures/settings.js' || path === '/lib/health/garminExport.worker.ts') {
       return route.fulfill({
         contentType: 'application/javascript',
         body: path === '/fixtures/settings.js' ? bundle : workerBundle,
       })
     }
+    if (path === '/api/health/garmin-personal') {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON()
+        if (body.action === 'scopes') scopes = body.scopes
+        return route.fulfill({ json: { status: body.action === 'sync' ? 'synced' : 'saved' } })
+      }
+      return route.fulfill({ json: {
+        pushAvailable: false, collectionPaused: false,
+        connection: {
+          enabled: true, push_enabled: false, scopes, time_zone: 'America/Chicago',
+          capabilities: { sleep: true, overnight_hrv: true },
+          last_success_at: '2026-11-23T12:00:00Z', last_error: null,
+          backfill_date: '2026-11-18', backfill_end: '2026-10-18',
+        },
+      } })
+    }
     return route.fulfill({
       contentType: 'text/html',
       body: `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}body{overflow:auto!important;height:auto!important}</style></head><body><div id="root"></div><script type="module" src="/fixtures/settings.js"></script></body></html>`
     })
   })
-  await page.goto('https://settings.test/')
-  await page.getByText('1 · Garmin data export (file upload)').click()
+  await page.goto('https://settings.test/?garmin')
+  const settings = page.getByRole('region', { name: 'Sleep & health sources' })
+  const garmin = settings.getByRole('region', { name: 'Garmin Connect Personal' })
+  await expect(garmin.getByText('Connected', { exact: true })).toBeVisible()
+  await expect(settings).toHaveCSS('border-top-left-radius', '18px')
+  const food = garmin.getByRole('switch', { name: 'Food logs' })
+  await food.click()
+  await expect.poll(() => scopes).toEqual(['food'])
+  await expect(food).toBeChecked()
+  await expect(garmin.getByRole('switch', { name: 'GPS routes' })).not.toBeChecked()
+  await garmin.getByRole('button', { name: 'Sync now' }).click()
+  await expect(garmin.getByText('Garmin sync finished.')).toBeVisible()
+  await garmin.getByText('Latest Garmin coverage check').click()
+  await expect(garmin.getByText('Sleep totals and score')).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 844 })
+  await settings.getByText('Garmin sync script', { exact: true }).click()
+  await expect(settings.getByText('Download garmin-sleep-sync.py')).toBeVisible()
+  await expect(settings.getByRole('button', { name: 'Copy Windows PowerShell commands' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await settings.getByText('Garmin sync script', { exact: true }).click()
+  await settings.getByText('Apple Health', { exact: true }).click()
+  await expect(settings.getByRole('button', { name: 'Create “Apple Health Shortcut” token' })).toBeVisible()
+  await expect(settings.getByRole('button', { name: 'Copy example request body' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await settings.getByText('Apple Health', { exact: true }).click()
+  await settings.getByText('Garmin data export', { exact: true }).click()
   await page.locator('input[type=file]').setInputFiles({
     name: 'garmin-export.zip',
     mimeType: 'application/zip',
@@ -329,6 +370,12 @@ test('Settings: a Garmin export zip is previewed and imported in batches through
   await expect(page.getByText(/This export exceeds the import limit/)).toBeVisible()
   expect(batches).toHaveLength(2)
   await page.screenshot({ path: test.info().outputPath('settings-import.png'), fullPage: true })
+  await garmin.getByText('Latest Garmin coverage check').click()
+  await settings.getByText('Garmin data export', { exact: true }).click()
+  await page.setViewportSize({ width: 430, height: 950 })
+  await page.evaluate(() => document.documentElement.classList.add('light'))
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await settings.screenshot({ path: test.info().outputPath('settings-sources-light.png') })
 })
 
 test('readiness trend: usual band, picked reading, status and empty state', async ({ page }, info) => {

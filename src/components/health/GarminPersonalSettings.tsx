@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GarminScope } from '@/lib/health/garmin/collect'
 import { dateLabel } from '@/lib/health/model'
-import './health-import.css'
 
 const endpoint = '/api/health/garmin-personal'
 
@@ -135,11 +134,16 @@ export default function GarminPersonalSettings() {
   return (
     <section className="gp" aria-labelledby="gp-title" aria-busy={busy}>
       <header className="gp-head">
-        <div className="gp-titles">
-          <h3 id="gp-title">Garmin Connect Personal</h3>
-          <p>Syncs after your watch uploads to Garmin Connect.</p>
-        </div>
+        <span className="hi-icon gp-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="6" y="6" width="12" height="12" rx="3" />
+            <path d="m9 6 1-4h4l1 4m-6 12 1 4h4l1-4m-6-5 2-2 2 2 2-2" />
+          </svg>
+        </span>
+        <h4 id="gp-title">Garmin Connect Personal</h4>
         {loaded && <span className="gp-pill" data-tone={tone}>{stateLabel}</span>}
+        <p>Syncs automatically after your watch uploads to Garmin Connect.</p>
       </header>
 
       {loaded && (last || backfilling) && (
@@ -163,23 +167,17 @@ export default function GarminPersonalSettings() {
       )}
 
       {loaded && (
-        <div className="gp-actions">
+        <div className="hi-actions gp-actions">
           {connection?.enabled ? (
             connection.last_error === 'credentials' ? (
-              <button type="button" className="gp-btn gp-btn-main" disabled={busy || paused} onClick={() => void run({ action: 'enable' })}>Reconnect</button>
+              <button type="button" className="hi-primary press" data-haptic="medium" disabled={busy || paused} onClick={() => void run({ action: 'enable' })}>Reconnect</button>
             ) : (
-              <button type="button" className="gp-btn gp-btn-main" disabled={busy || paused} onClick={() => void run({ action: 'sync' })}>Sync now</button>
+              <button type="button" className="hi-primary press" data-haptic="medium" disabled={busy || paused} onClick={() => void run({ action: 'sync' })}>Sync now</button>
             )
           ) : (
-            <button type="button" className="gp-btn gp-btn-main" disabled={busy || paused} onClick={() => void run({ action: 'enable' })}>Connect and sync</button>
+            <button type="button" className="hi-primary press" data-haptic="medium" disabled={busy || paused} onClick={() => void run({ action: 'enable' })}>Connect and sync</button>
           )}
-          <button type="button" className="gp-btn" disabled={busy} onClick={() => void run({ action: 'probe' })}>Check connection</button>
-          {connection?.enabled && (
-            <button type="button" className="gp-btn" disabled={busy} onClick={() => void run({ action: 'pause' })}>Pause Garmin</button>
-          )}
-          {connection && (
-            <button type="button" className="gp-btn gp-btn-quiet" disabled={busy} onClick={() => void run({ action: 'disconnect' })}>Disconnect</button>
-          )}
+          <button type="button" className="hi-secondary press" data-haptic="light" disabled={busy} onClick={() => void run({ action: 'probe' })}>Check connection</button>
         </div>
       )}
 
@@ -189,10 +187,11 @@ export default function GarminPersonalSettings() {
           {toggles.map(t => (
             <label key={t.id} className="gp-toggle">
               <span className="gp-toggle-text">
-                <span>{t.name}</span>
-                <small>{t.hint}</small>
+                <span id={`gp-${t.id}-label`}>{t.name}</span>
+                <small id={`gp-${t.id}-hint`}>{t.hint}</small>
               </span>
-              <input type="checkbox" checked={t.checked} onChange={e => void run(t.change(e.target.checked))} />
+              <input type="checkbox" role="switch" aria-labelledby={`gp-${t.id}-label`} aria-describedby={`gp-${t.id}-hint`}
+                checked={t.checked} onChange={e => void run(t.change(e.target.checked))} />
             </label>
           ))}
         </fieldset>
@@ -201,7 +200,7 @@ export default function GarminPersonalSettings() {
       {capabilities && (
         <details className="gp-coverage">
           <summary>Latest Garmin coverage check</summary>
-          <ul>
+          <ul role="list">
             {Object.entries(coverage).map(([id, name]) => (
               <li key={id} data-ok={capabilities[id] ? 'true' : 'false'}>
                 <span>{name}</span>
@@ -211,7 +210,15 @@ export default function GarminPersonalSettings() {
           </ul>
         </details>
       )}
-      <p role="status" className="gp-status">{busy ? 'Contacting Garmin…' : status}</p>
+      {connection && (
+        <div className="hi-actions gp-manage">
+          {connection.enabled && (
+            <button type="button" className="hi-secondary press" data-haptic="light" disabled={busy} onClick={() => void run({ action: 'pause' })}>Pause Garmin</button>
+          )}
+          <button type="button" className="hi-secondary gp-disconnect press" data-haptic="medium" disabled={busy} onClick={() => void run({ action: 'disconnect' })}>Disconnect</button>
+        </div>
+      )}
+      <p role="status" className="hi-feedback">{busy ? 'Contacting Garmin…' : status || (!loaded ? 'Checking Garmin connection…' : '')}</p>
     </section>
   )
 }

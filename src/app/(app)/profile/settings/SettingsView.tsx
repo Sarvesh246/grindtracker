@@ -1305,9 +1305,7 @@ export default function SettingsView({
         <Section label="Devices">
           <WatchDevices supabase={supabase} />
         </Section>
-        <Section label="Sleep & health sources">
-          <HealthImportSettings garminPersonalAvailable={garminPersonalAvailable} />
-        </Section>
+        <HealthImportSettings garminPersonalAvailable={garminPersonalAvailable} />
       </div>
       <div className="settings-stack">
         {bodyPrefs && (

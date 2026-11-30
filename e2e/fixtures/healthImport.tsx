@@ -4,6 +4,6 @@ import HealthImportSettings from '../../src/components/health/HealthImportSettin
 
 createRoot(document.getElementById('root')!).render(
   <div className="page" style={{ padding: 16 }}>
-    <HealthImportSettings />
+    <HealthImportSettings garminPersonalAvailable={new URLSearchParams(location.search).has('garmin')} />
   </div>
 )
