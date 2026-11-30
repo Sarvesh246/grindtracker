@@ -77,6 +77,11 @@ Reps prefill to the top of the target range (8-12 starts at 12), and the full
 target is always shown next to the set count. The ring on the set screen has
 one segment per planned set, so you can count what's left at a glance. A
 weight of 0 shows as BW (bodyweight).
+Before the first set, **Last** shows your final working set from the latest completed
+workout for that exercise. The planned weight and rep target still prefill the set.
+Set your UP/DOWN weight increments in GRIND → Settings → Watch & Health.
+An exercise can override either increment in its edit form. Refresh the watch to
+download changed settings.
 
 **Rep counting.** The watch reads wrist motion between starting and finishing
 a set. TRACKING means samples are arriving. CHECKING means analysis is running.
@@ -109,7 +114,8 @@ a new rest countdown. Sets upload after Save on the workout summary.
 
 **Rest** shows the time left, the weight x reps you're about to do and which
 exercise, so you can load the bar while you wait. It taps once at 10 s left
-and buzzes long at zero.
+and buzzes long at zero. In GRIND's saved workout, **Rest before set** measures
+from the previous set's end until you press START to begin this one.
 
 **Doing exercises in another order:** BACK → Switch exercise lists every
 exercise with sets left. During a break the countdown stays visible in the
@@ -295,6 +301,17 @@ Open **MENU → Workout sync** to review recent workouts, retry pending uploads 
 see rejected sets. Open GRIND with the phone connected to sync immediately.
 A workout may show **Sets
 synced · HR pending** while the watch retries its optional heart-rate data.
+On your phone, **Settings → Watch & Health → Last watch workout** shows the
+number of sets GRIND received, when they arrived and whether the HR trace has
+arrived when a trace is expected. Linked Garmin recordings are accessible from
+the saved workout.
+
+With Rep Lab on, use **MENU → Hand-count check** before a workout to validate
+AUTO against reps you count yourself. Enter your count on the review screen
+for each set. The watch keeps its estimate hidden during the workout and
+includes it in the next Rep Lab report. Turn the check off for normal logging.
+`npm run watchreport` also shows workout delivery from local Save through the
+server receipt and subsequent HR retries.
 
 For the next physical workout, record the **Build** shown in MENU, count known
 reps on both wrist-visible and wrist-still lifts, and record any AUTO offer and

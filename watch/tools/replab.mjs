@@ -129,6 +129,47 @@ function detail(r) {
   console.log('diag:', JSON.stringify(r.diag))
 }
 
+function reviewEffort(rows) {
+  const groups = new Map()
+  for (const row of rows) {
+    const diag = row.diag
+    if (typeof diag?.review_auto_ready !== 'boolean') continue
+    const key = JSON.stringify([row.app_version ?? 'unknown build', row.exercise_name ?? '?'])
+    const group = groups.get(key) ?? { auto: [], manual: [], errors: [], blind: blank(), misses: new Map() }
+    groups.set(key, group)
+    if (diag.hand_counted) {
+      // The estimate was hidden through the set and review. Score the saved
+      // ground truth on the watch, before any later change to the history.
+      tally(group.blind, diag.review_count, diag.saved_reps ?? row.logged_reps)
+    } else {
+      const presses = diag.rep_button_presses ?? 0
+      const displayed = diag.shown_reps
+      if (diag.review_auto_ready) {
+        group.auto.push(presses)
+        if (displayed != null) group.errors.push(Math.abs(displayed - (diag.saved_reps ?? row.logged_reps)))
+      } else {
+        group.manual.push(presses)
+      }
+    }
+    if (!diag.review_auto_ready) {
+      const reason = diag.no_offer ?? 'unknown'
+      group.misses.set(reason, (group.misses.get(reason) ?? 0) + 1)
+    }
+  }
+  if (!groups.size) return
+  const median = values => quant(values, 0.5)?.toFixed(1) ?? '—'
+  console.log('\nRep review by build and exercise (button presses observed on the watch):')
+  for (const [key, group] of groups) {
+    const [build, name] = JSON.parse(key)
+    console.log(`  ${build} · ${name}`)
+    if (group.auto.length + group.manual.length > 0) {
+      console.log(`    AUTO ready ${group.auto.length}/${group.auto.length + group.manual.length} · median rep presses ${median(group.auto)} with AUTO, ${median(group.manual)} without · median correction ${median(group.errors)} reps`)
+    }
+    if (group.blind.n) console.log(`    Hand-count check: ${line(group.blind)}`)
+    if (group.misses.size) console.log('    No estimate: ' + [...group.misses].map(([why, count]) => `${why} ${count}`).join(', '))
+  }
+}
+
 function accuracy(rows) {
   const watch = blank()
   const now = blank()
@@ -191,6 +232,7 @@ function accuracy(rows) {
   if (misses.size) {
     console.log('\nMisses (replay − logged):', [...misses].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${typeof k === 'number' && k > 0 ? '+' : ''}${k}: ${v}`).join('  '))
   }
+  reviewEffort(rows)
   return results
 }
 

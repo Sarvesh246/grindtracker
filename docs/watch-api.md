@@ -207,6 +207,9 @@ Content-Type: application/json
 | `started_at` | yes | ISO 8601. Send UTC (`…Z`); offsets are accepted and converted |
 | `ended_at` | no | ISO 8601, ≥ `started_at`. Present = the workout is finished |
 | `batch_upload` | no | True for batches from a finished workout. Intermediate sets are staged until `ended_at` arrives. |
+| `saved_upload` | no | True for a saved watch workout. Final acknowledgement records the first receipt for the authenticated device. |
+| `actual_rest` | no | True on the final saved batch when the watch measured rest to the next set’s START. |
+| `hr_trace_expected` | no | True when a trace exists on the watch and may follow the final set upload. |
 | `sensor_retry` | no | True to retry heart-rate data from an acknowledged batch without replaying its core sets. |
 | `utc_offset_seconds` | no | Watch's UTC offset, −50400…50400 (`System.getClockTime().timeZoneOffset`). Decides which calendar day the workout counts for in streaks. Send it |
 | `heart_rate.avg`, `.max` | no | int 20–250 |
@@ -219,7 +222,7 @@ Content-Type: application/json
 | `sets[].weight` | yes | number 0–2000, in `unit`. Bodyweight = 0 |
 | `sets[].unit` | yes | `"lbs"` or `"kg"` |
 | `sets[].completed_at` | yes | ISO 8601 |
-| `sets[].rest_seconds` | no | int 0–3600, rest taken before this set |
+| `sets[].rest_seconds` | no | int 0–86400, time before this set. On a measured workout this is the gap from the previous set's end to this set's START. |
 | `sets[].is_warmup` | no | default false. Warm-ups don't count for XP or PRs |
 | `sets[].hr_peak`, `.hr_end` | no | int 20–250. Peak HR around the set, and HR when it was logged |
 | `sets[].hr_rest_drop_60` | no | int −100–200. How far HR fell 60 s into the following rest |

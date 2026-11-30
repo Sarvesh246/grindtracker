@@ -2289,6 +2289,71 @@ html.reduce-motion .grind-sheet-backdrop[data-closing='true'] {
   gap: 10px 16px;
 }
 .settings-device-status > div { flex: 1 1 155px; }
+.watch-disclosure {
+  margin-block: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+}
+.watch-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.watch-disclosure > summary::-webkit-details-marker { display: none; }
+.watch-disclosure > summary::after {
+  content: '';
+  flex: 0 0 7px;
+  height: 7px;
+  border: solid var(--text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: -4px 4px 0 0;
+}
+.watch-disclosure[open] > summary::after { transform: rotate(225deg); margin-top: 2px; }
+.watch-disclosure-body {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 0 12px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.watch-disclosure-body p { margin: 0; }
+.watch-receipt-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.watch-receipt-title strong { color: var(--text-primary); }
+.watch-step-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.watch-step-field { display: grid; gap: 4px; min-width: 0; }
+.watch-step-field > span { color: var(--text-secondary); font-size: 12px; }
+.watch-step-field input { width: 100%; min-width: 0; }
+.watch-form-error { color: var(--danger); }
+.watch-detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.workout-garmin-link { margin-block: 4px 10px; }
+.workout-actual-rest {
+  display: flex;
+  gap: 6px;
+  padding: 0 16px 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.workout-actual-rest > span { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .settings-pair-form {
   display: grid;
   gap: 8px;

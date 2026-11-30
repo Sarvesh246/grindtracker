@@ -248,6 +248,11 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
         }
         m.addItem(Menus.repToggle());
         m.addItem(Menus.labToggle());
+        if (Lab.enabled() && Reps.enabled()) {
+            m.addItem(new WatchUi.ToggleMenuItem("Hand-count check",
+                { :enabled => "AUTO hidden next workout", :disabled => "Check AUTO by counting yourself" },
+                :blind, Store.get("blindReps") == true, null));
+        }
         m.addItem(new WatchUi.MenuItem("Workout sync", "Recent workouts & retry", :sync, null));
         m.addItem(new WatchUi.MenuItem("Build", Body.BUILD_ID, :build, null));
         WatchUi.pushView(m, new HomeMenuDelegate(), WatchUi.SLIDE_UP);
@@ -284,6 +289,10 @@ class HomeMenuDelegate extends WatchUi.Menu2InputDelegate {
         }
         if (item.getId() == :lab) {
             Lab.setEnabled(item.isEnabled());
+            return;
+        }
+        if (item.getId() == :blind) {
+            Store.put("blindReps", item.isEnabled());
             return;
         }
         WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);

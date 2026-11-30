@@ -6,6 +6,11 @@ import { reportError } from '@/lib/utils/reportError'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import WatchWeightSteps, { type WatchSteps } from '@/components/ui/WatchWeightSteps'
+import { getClientUser } from '@/lib/supabase/client'
+import { formatDayType } from '@/lib/utils/formatting'
+import { parseWatchWeightStep } from '@/lib/watch/weightStep'
+import Link from 'next/link'
 
 /**
  * Settings → Watch: pair a Garmin watch with a per-device API token
@@ -19,6 +24,125 @@ interface WatchDevice {
   token_hint: string
   created_at: string
   last_used_at: string | null
+}
+
+interface WorkoutReceipt {
+  workout_id: string
+  set_count: number
+  received_at: string
+  hr_trace_status: 'unknown' | 'pending' | 'stored'
+  sessions: { local_date: string } | null
+}
+
+function LastWatchWorkout({ supabase, deviceId }: { supabase: SupabaseClient; deviceId: string }) {
+  const [open, setOpen] = useState(false)
+  const [result, setResult] = useState<WorkoutReceipt | null | 'error' | undefined>(undefined)
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    void supabase.from('watch_workout_receipts')
+      .select('workout_id, set_count, received_at, hr_trace_status, sessions(local_date)')
+      .eq('device_id', deviceId)
+      .order('received_at', { ascending: false })
+      .order('session_id', { ascending: false })
+      .limit(1).maybeSingle()
+      .then(({ data, error }) => {
+        if (!cancelled) setResult(error ? 'error' : data as unknown as WorkoutReceipt | null)
+      })
+    return () => { cancelled = true }
+  }, [open, deviceId, supabase])
+
+  return (
+    <details className="watch-disclosure" onToggle={event => {
+      const expanded = event.currentTarget.open
+      if (!expanded) setResult(undefined)
+      setOpen(expanded)
+    }}>
+      <summary data-haptic="light">Last watch workout</summary>
+      <div className="watch-disclosure-body" aria-live="polite">
+        {result === undefined ? <p>Checking for a workout…</p>
+          : result === 'error' ? <p>Couldn’t load the last workout. Close and reopen to retry.</p>
+          : !result ? <p>No workout receipt yet. On the watch, open Menu → Workout sync.</p>
+          : <>
+            <div className="watch-receipt-title">
+              <strong>{formatDayType(result.workout_id)}</strong>
+              <span>{result.set_count} {result.set_count === 1 ? 'set' : 'sets'} received</span>
+            </div>
+            <p>
+              <time dateTime={result.received_at}>{new Date(result.received_at).toLocaleString(undefined, {
+                dateStyle: 'medium', timeStyle: 'short',
+              })}</time>
+              {result.hr_trace_status === 'stored' && ' · Heart rate received'}
+              {result.hr_trace_status === 'pending' && ' · Heart rate pending'}
+            </p>
+            {result.sessions?.local_date && <Link className="watch-detail-link"
+              href={`/log/past?${new URLSearchParams({ date: result.sessions.local_date, day: result.workout_id })}`}>
+              View workout <span aria-hidden="true">↗</span>
+            </Link>}
+          </>}
+      </div>
+    </details>
+  )
+}
+
+function DefaultWatchSteps({ supabase }: { supabase: SupabaseClient }) {
+  const toast = useToast()
+  const [owner, setOwner] = useState<string | null>(null)
+  const [steps, setSteps] = useState<WatchSteps>({ lbs: '5', kg: '2.5' })
+  const [saved, setSaved] = useState<WatchSteps | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void (async () => {
+      const user = await getClientUser(supabase)
+      if (!active) return
+      if (!user) { setError('Sign in to change watch increments.'); return }
+      const result = await supabase.from('user_profiles').select('watch_step_lbs, watch_step_kg')
+        .eq('id', user.id).single()
+      if (!active) return
+      if (result.error) { setError('Couldn’t load watch increments.'); return }
+      const value = { lbs: String(result.data.watch_step_lbs), kg: String(result.data.watch_step_kg) }
+      setSteps(value)
+      setSaved(value)
+      setOwner(user.id)
+    })()
+    return () => { active = false }
+  }, [supabase])
+
+  async function save() {
+    if (busy || !owner) return
+    const lbs = parseWatchWeightStep(steps.lbs)
+    const kg = parseWatchWeightStep(steps.kg)
+    if (lbs == null || kg == null) { setError('Enter a number from 0.1 to 100 with up to one decimal.'); return }
+    setBusy(true)
+    setError('')
+    const { error } = await supabase.from('user_profiles').update({ watch_step_lbs: lbs, watch_step_kg: kg })
+      .eq('id', owner).select('id').single()
+    setBusy(false)
+    if (error) { setError('Couldn’t save watch increments. Try again.'); return }
+    const value = { lbs: String(lbs), kg: String(kg) }
+    setSteps(value)
+    setSaved(value)
+    toast.show('Watch increments saved')
+  }
+
+  return (
+    <details className="watch-disclosure">
+      <summary data-haptic="light">Weight increments</summary>
+      <form className="watch-disclosure-body" onSubmit={event => { event.preventDefault(); void save() }}>
+        <p>How much UP or DOWN changes the weight. Exercise overrides take priority.</p>
+        <WatchWeightSteps value={steps} onChange={setSteps} disabled={!owner || busy} />
+        {error && <p className="watch-form-error" role="alert">{error}</p>}
+        <Button size="sm" type="submit" haptic="medium"
+          disabled={busy || !saved || (saved.lbs === steps.lbs && saved.kg === steps.kg)}>
+          {busy ? 'Saving…' : 'Save increments'}
+        </Button>
+      </form>
+    </details>
+  )
 }
 
 const titleStyle: CSSProperties = {
@@ -236,9 +360,11 @@ export default function WatchDevices({ supabase }: { supabase: SupabaseClient })
                 Revoke
               </Button>
             </div>
+            <LastWatchWorkout supabase={supabase} deviceId={device.id} />
           </div>
         ))
       )}
+      <DefaultWatchSteps supabase={supabase} />
 
       <ConfirmDialog
         open={revokeTarget !== null}

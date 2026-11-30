@@ -16,6 +16,8 @@ import { WORKOUT_TEMPLATES } from '@/lib/utils/workoutTemplates'
 import { applyWorkoutTemplate } from '@/lib/utils/applyWorkoutTemplate'
 import { slugDayKey, enabledDayKeys, isDayDisabled } from '@/lib/utils/dayKeys'
 import DayColorPicker from '@/components/DayColorPicker'
+import WatchWeightSteps, { type WatchSteps } from '@/components/ui/WatchWeightSteps'
+import { parseWatchWeightStep } from '@/lib/watch/weightStep'
 import { useTheme } from '@/lib/contexts/ThemeContext'
 import {
   NAMED_DAY_COLORS,
@@ -90,6 +92,7 @@ export default function WorkoutManager({ onClose, onChanged, initialNewDay = fal
   // Optional — the weight to prefill a fresh set with (docs/sql/25). Empty
   // string means "no target set", not zero.
   const [formWeight, setFormWeight] = useState('')
+  const [formWatchSteps, setFormWatchSteps] = useState<WatchSteps>({ lbs: '', kg: '' })
   const [formError, setFormError] = useState('')
 
   const load = useCallback(async () => {
@@ -184,6 +187,10 @@ export default function WorkoutManager({ onClose, onChanged, initialNewDay = fal
     setFormSets(String(exercise?.sets_target ?? 3))
     setFormReps(String(exercise?.reps_target ?? '8'))
     setFormWeight(exercise?.weight_target != null ? fmt(exercise.weight_target) : '')
+    setFormWatchSteps({
+      lbs: exercise?.watch_step_lbs == null ? '' : String(exercise.watch_step_lbs),
+      kg: exercise?.watch_step_kg == null ? '' : String(exercise.watch_step_kg),
+    })
     setFormError('')
     setScreen({ id: 'exercise-form', dayKey, exercise })
   }
@@ -204,6 +211,13 @@ export default function WorkoutManager({ onClose, onChanged, initialNewDay = fal
       weightTarget = fromDisplay(parsed)
     }
 
+    const watchStepLbs = parseWatchWeightStep(formWatchSteps.lbs)
+    const watchStepKg = parseWatchWeightStep(formWatchSteps.kg)
+    if ((formWatchSteps.lbs.trim() && watchStepLbs == null) || (formWatchSteps.kg.trim() && watchStepKg == null)) {
+      setFormError('Watch increments must be from 0.1 to 100 with up to one decimal.')
+      return
+    }
+    const watchSteps = { watch_step_lbs: watchStepLbs, watch_step_kg: watchStepKg }
     const { dayKey, exercise } = currentScreen
 
     // Prevent duplicate names within the same day
@@ -230,6 +244,7 @@ export default function WorkoutManager({ onClose, onChanged, initialNewDay = fal
             sets_target: sets,
             reps_target: formReps.trim(),
             weight_target: weightTarget,
+            ...watchSteps,
           }).eq('id', exercise.id)
         : await supabase.from('exercises').insert({
             user_id: user.id,
@@ -238,6 +253,7 @@ export default function WorkoutManager({ onClose, onChanged, initialNewDay = fal
             sets_target: sets,
             reps_target: formReps.trim(),
             weight_target: weightTarget,
+            ...watchSteps,
             sort_order: (grouped[dayKey] ?? []).reduce((m, e) => Math.max(m, e.sort_order), 0) + 1,
           })
 
@@ -1722,6 +1738,13 @@ export default function WorkoutManager({ onClose, onChanged, initialNewDay = fal
                     A fresh set starts with this weight instead of blank. Leave empty to fall back to what you lifted last session.
                   </div>
                 </div>
+
+                <details className="watch-disclosure" key={screen.exercise?.id ?? screen.dayKey}>
+                  <summary data-haptic="light">Watch weight increment</summary>
+                  <div className="watch-disclosure-body">
+                    <WatchWeightSteps value={formWatchSteps} onChange={setFormWatchSteps} fallback="Watch default" disabled={saving} />
+                  </div>
+                </details>
 
                 {formError && (
                   <div style={{ fontSize: '13px', color: 'var(--danger)', fontFamily: "'DM Sans', sans-serif" }}>

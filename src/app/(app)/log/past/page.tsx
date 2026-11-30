@@ -2,6 +2,7 @@
 import { dayName } from '@/lib/utils/formatting'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import { createClient, getClientUser } from '@/lib/supabase/client'
 import { useDemoMode } from '@/lib/contexts/DemoModeContext'
 import { demoSafeClient } from '@/lib/demoMode/demoSafeSupabase'
@@ -40,6 +41,15 @@ function blankSet(repsDefault: string): SetInput {
 
 type ExistingSession = { id: string; day_type: string; xp_earned: number }
 
+function formatMeasuredRest(seconds: number): string {
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor(seconds / 60) % 60
+  if (hours) return `${hours}h ${minutes}m`
+  if (minutes) return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`
+  return `${seconds}s`
+}
+
+type WatchWorkoutDetails = { sessionId: string; activity: string | null; rest: Map<string, number> }
 
 function LogPastContent() {
   const router = useRouter()
@@ -61,6 +71,7 @@ function LogPastContent() {
   const [dayColors, setDayColors] = useState<Record<string, string>>({})
   const [selectedDayType, setSelectedDayType] = useState<string | null>(null)
   const [existingSession, setExistingSession] = useState<ExistingSession | null>(null)
+  const [watchDetails, setWatchDetails] = useState<WatchWorkoutDetails | null>(null)
   const existingSessionRef = useRef<ExistingSession | null>(null)
   const [sessionsOnDate, setSessionsOnDate] = useState<ExistingSession[]>([])
   const sessionsOnDateRef = useRef<ExistingSession[]>([])
@@ -80,6 +91,31 @@ function LogPastContent() {
   const [error, setError] = useState<string | null>(null)
   const [duplicateWarning, setDuplicateWarning] = useState(false)
   const [done, setDone] = useState<{ xpEarned: number; prCount: number; isEdit: boolean; isDelete: boolean } | null>(null)
+
+  const detailSessionId = existingSession?.day_type === selectedDayType ? existingSession?.id : undefined
+  useEffect(() => {
+    if (!detailSessionId || demoMode) return
+    let active = true
+    void (async () => {
+      const [receipt, activity] = await Promise.all([
+        supabase.from('watch_workout_receipts').select('actual_rest').eq('session_id', detailSessionId).maybeSingle(),
+        supabase.from('garmin_personal_activities').select('provider_id')
+          .eq('matched_session_id', detailSessionId).eq('match_status', 'matched')
+          .order('started_at', { ascending: false }).limit(1).maybeSingle(),
+      ])
+      if (!active) return
+      const rest = new Map<string, number>()
+      if (receipt.data?.actual_rest) {
+        const { data } = await supabase.from('session_logs').select('exercise_id, set_number, rest_seconds')
+          .eq('session_id', detailSessionId).eq('source', 'watch').not('rest_seconds', 'is', null)
+        if (!active) return
+        for (const row of data ?? []) rest.set(`${row.exercise_id}:${row.set_number - 1}`, row.rest_seconds)
+      }
+      setWatchDetails({ sessionId: detailSessionId, activity: activity.data?.provider_id ?? null, rest })
+    })()
+    return () => { active = false }
+  }, [demoMode, detailSessionId, supabase])
+  const currentWatchDetails = !demoMode && detailSessionId === watchDetails?.sessionId ? watchDetails : null
 
   // The user's actual workout days (including custom ones like "abs" or "upper"),
   // not a fixed push/pull/legs list — so a past workout can be logged for any day
@@ -801,6 +837,12 @@ function LogPastContent() {
         {isEditing && existingSession && (
           <HeartbeatRibbon key={existingSession.id} sessionId={existingSession.id} />
         )}
+        {currentWatchDetails?.activity && (
+          <Link className="watch-detail-link workout-garmin-link" data-haptic="light"
+            href={`/progress/garmin/${encodeURIComponent(currentWatchDetails.activity)}`}>
+            Garmin activity <span aria-hidden="true">↗</span>
+          </Link>
+        )}
 
         {/* Delete confirmation */}
         {isEditing && confirmDelete && (
@@ -996,6 +1038,7 @@ function LogPastContent() {
                       {(setInputs[ex.id] ?? []).map((s, idx) => {
                         const noteKey = `${ex.id}:${idx}`
                         const noteOpen = openNotes.has(noteKey)
+                        const measuredRest = currentWatchDetails?.rest.get(noteKey)
                         return (
                         <div key={idx} style={{ opacity: s.isSkipped ? 0.55 : 1, transition: 'opacity 150ms ease' }}>
                           <div
@@ -1188,6 +1231,9 @@ function LogPastContent() {
                             </button>
                           </div>
 
+                          {!s.isSkipped && measuredRest != null && (
+                            <div className="workout-actual-rest">Rest before set <span>{formatMeasuredRest(measuredRest)}</span></div>
+                          )}
                           {/* Per-set note drawer */}
                           <div className="drawer" data-open={noteOpen}>
                             <div>

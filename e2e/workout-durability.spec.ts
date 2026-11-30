@@ -349,3 +349,71 @@ test('discard cannot delete a workout completed by another client', async ({ pag
     await service.auth.admin.deleteUser(user.id)
   }
 })
+
+test('mobile Watch settings show the server receipt and link to measured rest and Garmin activity', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const service = createClient(url, serviceKey)
+  const user = await makeUser(service)
+  try {
+    const owner = await signIn(context, user, baseURL!)
+    const watch = await owner.rpc('create_watch_device', { p_name: 'Forerunner fixture' })
+    if (watch.error) throw watch.error
+    const headers = { Authorization: `Bearer ${watch.data.token}` }
+    const anchor = new Date()
+    anchor.setUTCHours(16, 0, 0, 0)
+    const at = (minutes: number) => new Date(anchor.getTime() - (2 * 1440 + minutes) * 60_000).toISOString()
+    const date = at(25).slice(0, 10)
+    const sid = randomUUID()
+    const workout = { id: sid, workout_id: 'push', started_at: at(30), ended_at: at(15), utc_offset_seconds: 0 }
+    const sets = [1, 2].map(number => ({
+      id: randomUUID(), exercise_id: user.exercise, set_number: number, reps: 8,
+      weight: 95, unit: 'lbs', completed_at: at(25 - number * 3), rest_seconds: number === 2 ? 123 : null,
+    }))
+    const uploaded = await page.request.post('/api/watch/v1/sessions?compact=1', { headers, data: {
+      ...workout, saved_upload: true, expected_sets: 2, actual_rest: true, hr_trace_expected: true, sets,
+    } })
+    expect(uploaded.status(), await uploaded.text()).toBe(201)
+    const configured = await service.rpc('garmin_personal_configure', {
+      p_user: user.id, p_action: 'enable', p_zone: 'UTC', p_capabilities: { sleep: true },
+    })
+    if (configured.error) throw configured.error
+    const sync = await service.from('garmin_personal_sync').select('connection_id').eq('user_id', user.id).single()
+    if (sync.error) throw sync.error
+    const activity = await service.from('garmin_personal_activities').insert({
+      connection_id: sync.data.connection_id, user_id: user.id, provider_id: '101',
+      local_date: date, started_at: workout.started_at, ended_at: workout.ended_at, fetched_at: stamp(),
+      activity_type: 'strength_training', name: 'Garmin strength fixture', details: {},
+      match_status: 'matched', matched_session_id: sid,
+    })
+    if (activity.error) throw activity.error
+
+    await page.goto('/profile/settings?tab=watch')
+    const receipt = page.getByText('Last watch workout', { exact: true })
+    await receipt.click()
+    await expect(page.getByText('2 sets received')).toBeVisible()
+    await expect(page.getByText(/Heart rate pending/)).toBeVisible()
+    const hr = await page.request.post('/api/watch/v1/sessions', { headers, data: {
+      ...workout, sensor_retry: true, hr: { trace: [100, 110, 111] }, sets: [],
+    } })
+    expect(hr.status()).toBe(200)
+    await receipt.click()
+    await expect(page.getByText('2 sets received')).toBeHidden()
+    await receipt.click()
+    await expect(page.getByText(/Heart rate received/)).toBeVisible()
+
+    await page.getByText('Weight increments', { exact: true }).click()
+    await page.getByRole('textbox', { name: 'Watch increment in pounds' }).fill('2.5')
+    await page.getByRole('button', { name: 'Save increments' }).click()
+    await expect(page.getByText('Watch increments saved')).toBeVisible()
+    const plan = await page.request.get('/api/watch/v1/today?day=push&unit=lbs', { headers })
+    expect((await plan.json()).workout.exercises[0]).toMatchObject({ step: 2.5, last: [95, 8] })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+
+    await page.getByRole('link', { name: /View workout/ }).click()
+    await expect(page.getByText(/Rest before set/)).toContainText('2m 03s')
+    await expect(page.getByRole('link', { name: /Garmin activity/ })).toHaveAttribute('href', '/progress/garmin/101')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  } finally {
+    await service.auth.admin.deleteUser(user.id)
+  }
+})

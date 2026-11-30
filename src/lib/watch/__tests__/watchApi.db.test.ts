@@ -578,8 +578,9 @@ describe('watch API against the real schema', { skip: !baseUrl && 'set PARITY_DA
       const age = 8 * 24 * 60
       const base = { id: sid, workout_id: 'push', started_at: iso(age + 60), utc_offset_seconds: 0, saved_upload: true }
       const first = set('background-first', id('bench'), 1, 125, age + 55)
-      const second = set('background-second', id('bench'), 2, 125, age + 45)
-      const final = { ...base, ended_at: iso(age + 35), expected_sets: 2, sets: [second] }
+      const second = set('background-second', id('bench'), 2, 125, age + 45, { rest_seconds: 480 })
+      const final = { ...base, ended_at: iso(age + 35), expected_sets: 2, sets: [second],
+        actual_rest: true, hr_trace_expected: true }
       const send = (body: object, token = aliceToken) => watchSessions(request('/sessions?compact=1', token, body), deps)
       const missing = await send(final)
       assert.equal(missing.status, 409)
@@ -589,6 +590,7 @@ describe('watch API against the real schema', { skip: !baseUrl && 'set PARITY_DA
       const staged = await send({ ...base, sets: [first] })
       assert.equal(staged.status, 201)
       assert.equal((await staged.json()).ok, true)
+      assert.equal(db(`select count(*) from watch_workout_receipts where session_id = '${sid}'`), '0')
       const refused = await send({ ...final, sets: [{ ...second, exercise_id: randomUUID() }] })
       assert.equal(refused.status, 422)
       assert.equal(await codeOf(refused), 'saved_set_refused')
@@ -600,12 +602,26 @@ describe('watch API against the real schema', { skip: !baseUrl && 'set PARITY_DA
       assert.equal(receipt.ok, true)
       assert.equal(receipt.count, 2)
       assert.equal(receipt.session.completed_now, true)
+      const readReceipt = () => asUser(ALICE, `select set_count, delivery, actual_rest, hr_trace_status, received_at
+        from watch_workout_receipts where session_id = '${sid}'`)
+      const initialReceipt = readReceipt()
+      assert.match(initialReceipt, /^2\|background\|t\|pending\|/)
+      assert.equal(db(`select rest_seconds from session_logs where id = '${second.id}'`), '480')
+      assert.equal(asUser(BOB, `select count(*) from watch_workout_receipts where session_id = '${sid}'`), '0')
+      assert.throws(() => asUser(ALICE, `update watch_workout_receipts set set_count = 20 where session_id = '${sid}'`))
 
       db(`set grind.allow_session_complete = '1'; update session_logs set reps = 11 where id = '${second.id}'`)
       const retry = await send(final)
       assert.equal(retry.status, 200)
       assert.equal((await retry.json()).ok, true)
+      assert.equal(readReceipt(), initialReceipt)
       assert.equal(db(`select reps from session_logs where id = '${second.id}'`), '11')
+      const hr = await watchSessions(request('/sessions', aliceToken, {
+        ...base, sensor_retry: true, hr: { trace: [100, 102, 101] }, sets: [],
+      }), deps)
+      assert.equal(hr.status, 200)
+      // This fixture is within the trace retention window.
+      assert.equal(readReceipt(), initialReceipt.replace('|pending|', '|stored|'))
       assert.equal((await send(final, bobToken)).status, 409)
       assert.throws(() => asUser(ALICE, `select public.watch_ingest_saved_session('${ALICE}', '{}')`))
       db(`delete from sessions where id = '${sid}'`)

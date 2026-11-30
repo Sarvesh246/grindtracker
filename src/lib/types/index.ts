@@ -14,6 +14,8 @@ export interface Exercise {
   /** Rest the plan calls for after a working set (seconds). Null = use the
    *  user's default. A rest picked on the timer still wins (restPref.ts). */
   rest_seconds?: number | null
+  watch_step_lbs?: number | null
+  watch_step_kg?: number | null
   created_at: string
 }
 

@@ -115,6 +115,7 @@ so pasting a migration records it. Copy that line into every new migration —
 
 | [84-fitness-age.sql](sql/84-fitness-age.sql) | 84 | `fitness_profile` (birth date, sex, height) and `fitness_calibrations` (5 km / Cooper / lab / grip anchors, plus accept/reject decisions on auto-detected 5 km runs), both owner-only, for fitness age ([FITNESS-AGE-RESEARCH.md](FITNESS-AGE-RESEARCH.md)). |
 | [88-session-guard-fix.sql](sql/88-session-guard-fix.sql) | 88 | **Applied 2026-11-26.** Fixes `grind_guard_session_write`, which let every REST caller through (PostgREST's `session_user` is `authenticator`, never equal to `current_user`), so anyone could insert pre-completed sessions and farm leaderboard XP. Also drops DELETE on `user_stats` and EXECUTE on trigger functions. |
+| [89-watch-workout-receipts.sql](sql/89-watch-workout-receipts.sql) | 89 | Garmin workout receipts, unit-specific weight increments, previous working sets, measured rest, and workout delivery diagnostics. Apply before deploying the watch API. |
 See also [PUSH.md](PUSH.md) for VAPID keys, Vercel env, and cron setup.
 See [COACH.md](COACH.md) for Gemini env, rate limits, `/api/coach/chat`, and
 confirm-before-apply Coach actions (`docs/sql/36-coach-actions.sql`).

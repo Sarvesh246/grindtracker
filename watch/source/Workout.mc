@@ -1,4 +1,5 @@
 using Toybox.Lang;
+using Toybox.Math;
 using Toybox.System;
 using Toybox.Time;
 using Toybox.WatchUi;
@@ -123,7 +124,7 @@ module Workout {
         meta = {
             "id" => sid, "wid" => wk["id"], "nm" => wk["name"], "st" => now(), "en" => null,
             "off" => System.getClockTime().timeZoneOffset, "u" => wk["unit"],
-            "ha" => null, "hm" => null, "cal" => null, "te" => null
+            "ha" => null, "hm" => null, "cal" => null, "te" => null, "actual_rest" => true
         };
         plan = wk;
         sets = [];
@@ -134,6 +135,7 @@ module Workout {
         var sk = new [n];
         for (var i = 0; i < n; i++) { dn[i] = 0; sk[i] = 0; }
         cur = { "sid" => sid, "ei" => 0, "sn" => 1, "dn" => dn, "sk" => sk, "re" => null, "rs" => null, "sum" => false };
+        cur["blind"] = Lab.enabled() && Reps.enabled() && Store.get("blindReps") == true;
         prefill();
         Store.put("pl", plan);
         Store.putMeta(meta);
@@ -158,6 +160,8 @@ module Workout {
 
     function setEnded() { return setRunning() && cur["setEnd"] != null; }
 
+    function blindReps() { return cur != null && cur["blind"] == true; }
+
     function endSetMotion() {
         cur["setEnd"] = now();
         Reps.captureEnd = System.getTimer();
@@ -166,7 +170,17 @@ module Workout {
     }
 
     function reviewSet(offered) {
-        cur["reviewAuto"] = offered;
+        cur["reviewCount"] = offered;
+        cur["reviewAuto"] = blindReps() ? null : offered;
+        if (offered == null) {
+            cur["noAuto"] = !Reps.enabled() ? "disabled" :
+                Reps.manual ? "manual_takeover" :
+                Reps.interrupted ? "sensor_gap" :
+                Reps.clipped ? "window_clipped" :
+                !Reps.listening ? Reps.sensorStatus :
+                !Reps.sawMotion ? "no_wrist_motion" :
+                Reps.job != null ? "review_timeout" : "low_confidence";
+        }
         saveCur();
         Reps.finishCapture();
     }
@@ -181,6 +195,11 @@ module Workout {
     function beginSet() {
         if (cur == null || inRest() || atSummary() || setRunning()) { return; }
         cur["setAt"] = now();
+        // The timer is a cue. Rest ends when the next set actually begins.
+        if (meta["actual_rest"] == true) {
+            var gap = sets.size() == 0 ? -1 : cur["setAt"] - sets[sets.size() - 1]["t"];
+            cur["rs"] = gap >= 0 && gap <= 86400 ? gap : null;
+        }
         cur["f"] = 1;
         saveCur();
         Hr.closeRecovery();
@@ -195,6 +214,9 @@ module Workout {
         cur["setAt"] = null;
         cur.remove("setEnd");
         cur.remove("reviewAuto");
+        cur.remove("reviewCount");
+        cur.remove("noAuto");
+        cur.remove("repEdits");
         cur.remove("correctedAuto");
         Reps.stop();
         Reps.reset();
@@ -233,10 +255,13 @@ module Workout {
 
     function adjust(dir, displayedOffer) {
         if (cur["f"] == 0) {
-            cur["w"] = Logic.clamp(cur["w"] + dir * Config.WEIGHT_STEP, 0.0, 2000.0);
+            var step = ex()["step"];
+            if (step == null) { step = "kg".equals(meta["u"]) ? 2.5 : Config.WEIGHT_STEP; }
+            cur["w"] = Logic.clamp(Math.round((cur["w"] + dir * step) * 10.0) / 10.0, 0.0, 2000.0);
         } else {
             var reps = Reps.manual || displayedOffer == null ? cur["r"] : displayedOffer;
             if (setRunning() && !Reps.manual && displayedOffer != null) { cur["correctedAuto"] = displayedOffer; }
+            if (setRunning()) { cur["repEdits"] = cur["repEdits"] == null ? 1 : cur["repEdits"] + 1; }
             cur["r"] = Logic.clamp(reps + dir, 0, 1000);
             cur.remove("reviewAuto");
             Reps.takeOver(); // your number wins for the rest of this set
@@ -253,7 +278,7 @@ module Workout {
     function logDisplayedSet(offered) {
         if (!setRunning() || inRest() || atSummary()) { return false; }
         var e = ex();
-        if (Reps.manual) { offered = null; }
+        if (Reps.manual || blindReps()) { offered = null; }
         var reps = offered == null ? cur["r"] : offered;
         var loggedAt = now();
         var endedAt = setEnded() ? cur["setEnd"] : loggedAt;
@@ -271,7 +296,7 @@ module Workout {
         Store.putSet(cur["sid"], sets.size(), s);
         sets.add(s);
         // Rep lab: the live window is still open here; it closes below.
-        Lab.capture(cur["sid"], s, e, displayed, cur["setAt"], meta["u"]);
+        Lab.capture(cur["sid"], s, e, displayed, cur, meta["u"]);
         Hr.onSetLogged(sets.size() - 1, endedAt, loggedAt);
         Health.mark("logged");
         var done = advanceAfterSet(e, s["t"]);
@@ -443,7 +468,7 @@ module Workout {
 
     function endRest() {
         if (!inRest()) { return; }
-        cur["rs"] = restElapsed();
+        if (meta["actual_rest"] != true) { cur["rs"] = restElapsed(); }
         cur["re"] = null;
         saveCur();
     }
@@ -517,6 +542,10 @@ module Workout {
             meta["hm"] = st["hm"];
             meta["cal"] = st["cal"];
             meta["te"] = Recorder.trainingEffect();
+            meta["saved_at"] = now();
+            if (Hr.trace != null && Hr.trace.size() > 1) {
+                meta["hr_expected"] = true;
+            }
             Hr.end(true);
             Store.putMeta(meta);
             Store.stageBackground(meta, sets);

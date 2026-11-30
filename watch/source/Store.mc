@@ -103,6 +103,10 @@ module Store {
                     "reps" => e["reps"], "reps_max" => e["reps_max"],
                     "weight" => e["weight"], "rest" => e["rest"]
                 };
+                if (validLoad(e["step"], 0.1, 100.0)) { x["step"] = e["step"]; }
+                var last = e["last"];
+                if (last instanceof Lang.Array && last.size() == 2 && validLoad(last[0], 0.0, 2000.0)
+                    && last[1] != null && optionalCount(last[1])) { x["last"] = last; }
                 // Counter settings tuned on your own sets of this exercise.
                 // Anything malformed is dropped, never the plan.
                 var t = Reps.validTune(e["tune"]);
@@ -118,6 +122,10 @@ module Store {
     }
 
     function optionalCount(n) { return n == null || (n instanceof Lang.Number && n >= 0 && n <= 1000); }
+
+    function validLoad(n, lo, hi) {
+        return (n instanceof Lang.Number || n instanceof Lang.Float || n instanceof Lang.Double) && n >= lo && n <= hi;
+    }
 
     // The default response (the day GRIND says is up next). Also keeps the
     // list of days for the picker, and the plan under its own day key.
@@ -333,7 +341,11 @@ module Store {
             for (var i = 0; i < pending.size(); i += chunkSize) {
                 var last = i + chunkSize >= pending.size();
                 var payload = Logic.buildPayload(meta, pending.slice(i, last ? null : i + chunkSize), chunkSize, null);
-                if (!last) { payload.remove("ended_at"); }
+                if (!last) {
+                    payload.remove("ended_at");
+                    payload.remove("actual_rest");
+                    payload.remove("hr_trace_expected");
+                }
                 payload["saved_upload"] = true;
                 if (payload["ended_at"] != null) { payload["expected_sets"] = pending.size(); }
                 put("bu_" + sid + "_" + (i / chunkSize), payload);
@@ -356,6 +368,8 @@ module Store {
         dropSequence("hc_" + sid + "_");
         del("h_" + sid);
         del("m_" + sid);
+        del("xf_" + sid);
+        del("xb_" + sid);
         clearBackground(sid);
     }
 
@@ -371,6 +385,8 @@ module Store {
     function dequeue(sid) { put("q", Logic.qRemove(queue(), sid)); }
 
     function bury(sid) {
+        var m = meta(sid);
+        Health.syncBlocked(sid, m == null ? null : m["err"]);
         clearBackground(sid);
         put("qd", Logic.qAdd(dead(), sid));
         dequeue(sid);

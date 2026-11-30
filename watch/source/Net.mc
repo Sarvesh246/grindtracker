@@ -43,6 +43,7 @@ class Net {
     var upSets = null;
     var upPayload = null;
     var sensorKey = null;
+    var sensorSid = null;
     var sensorNextAt = 0;
     var labKey = null;
     var labOk = 0;           // this run's rep lab uploads, for the health record
@@ -278,7 +279,7 @@ class Net {
         var sets = meta == null ? [] : Store.sets(sid);
         if (meta == null || Logic.pendingCount(sets) == 0) {
             // Nothing left to send for this one.
-            retire(sid, sets);
+            retire(sid, sets, null, null);
             // Drain another item on the next sync tick. A long queue of
             // interrupted cleanups must not exhaust the call stack.
             return;
@@ -288,6 +289,7 @@ class Net {
         var heart = Logic.pendingCount(sets) <= Config.SYNC_BATCH ? Store.heart(sid) : null;
         upPayload = Logic.buildPayload(meta, sets, Config.SYNC_BATCH, heart);
         upPayload["saved_upload"] = true;
+        SyncTrace.note("xf_" + sid, "attempts", null);
         request("/sessions", upPayload, true, method(:onUpload));
     }
 
@@ -314,7 +316,7 @@ class Net {
         }
         keepResult(sid, receipt);
         if (receipt["at"] != null) { Store.put("ls", Logic.latest(Store.get("ls"), receipt["at"])); }
-        retire(sid, []);
+        retire(sid, [], "background", receipt["at"]);
         if (Store.queue().size() == 0) {
             Pick.reset();
             refresh();
@@ -323,11 +325,13 @@ class Net {
         return true;
     }
 
-    function retire(sid, sets) {
+    function retire(sid, sets, delivery, at) {
         for (var i = 0; i < sets.size(); i++) {
             if (sets[i]["y"] == 2) { Store.bury(sid); return; }
         }
-        Store.recordWorkout(Store.meta(sid));
+        var m = Store.meta(sid);
+        if (delivery != null && m != null) { Health.syncReceipt(m, delivery, at); }
+        Store.recordWorkout(m);
         Store.dropSession(sid);
         Store.dequeue(sid);
     }
@@ -343,6 +347,7 @@ class Net {
         var payload = upPayload;
         upPayload = null;
         var r = Logic.classify(code, err);
+        if (r != Logic.R_OK) { SyncTrace.note("xf_" + sid, "failed", code); }
         if (r == Logic.R_OK) {
             var sensor = data instanceof Lang.Dictionary ? data["sensor"] : null;
             if (payload != null && sensor instanceof Lang.Dictionary && "pending".equals(sensor["status"])) {
@@ -353,6 +358,7 @@ class Net {
             }
             var changed = Logic.applyResult(sets, data);
             if (changed.size() == 0) {
+                SyncTrace.note("xf_" + sid, "no_receipt", code);
                 // A 2xx without a matching set ID has made no progress.
                 fails += 1;
                 failHead(sid, true);
@@ -374,7 +380,7 @@ class Net {
             }
             Store.put("ls", now());
             if (Logic.pendingCount(sets) == 0) {
-                retire(sid, sets);
+                retire(sid, sets, "foreground", now());
                 // The finished workout moved GRIND's "up next": fetch it, so
                 // Home stops offering the day that was just done.
                 if (Store.queue().size() == 0) {
@@ -448,6 +454,8 @@ class Net {
             sensorKey = null;
             return;
         }
+        sensorSid = payload["id"];
+        SyncTrace.note("xh_" + sensorSid, "attempts", null);
         request("/sessions", payload, true, method(:onSensor));
     }
 
@@ -455,11 +463,15 @@ class Net {
         busy = false;
         var key = sensorKey;
         sensorKey = null;
+        var sid = sensorSid;
+        sensorSid = null;
         if ((code == 200 || code == 201) && data instanceof Lang.Dictionary
             && data["sensor"] instanceof Lang.Dictionary && "stored".equals(data["sensor"]["status"])) {
             Store.retireSensor(key);
+            if (sid != null && !Store.sensorPending(sid)) { Health.syncHeartDone(sid); }
             sensorNextAt = 0;
         } else {
+            if (sid != null) { SyncTrace.note("xh_" + sid, "failed", code); }
             var q = Store.sensors();
             Store.put("qh", Logic.qAdd(Logic.qRemove(q, key), key));
             sensorNextAt = now() + 60;

@@ -48,11 +48,20 @@ class GrindService extends System.ServiceDelegate {
 
     function onTemporalEvent() {
         if (!System.getDeviceSettings().phoneConnected) {
+            noteHead("phone");
             Background.exit(null);
             return;
         }
-        if (!foreground() && selectWorkout() && sendWorkout()) { return; }
+        if (foreground()) { noteHead("deferred"); }
+        else if (selectWorkout() && sendWorkout()) { return; }
         sendDaily();
+    }
+
+    function noteHead(reason) {
+        var q = Storage.getValue("q");
+        if (!(q instanceof Lang.Array) || q.size() == 0) { return; }
+        var id = q[0];
+        if (Storage.getValue("bd_" + id) == null) { SyncTrace.note("xb_" + id, reason, null); }
     }
 
     function foreground() {
@@ -83,11 +92,15 @@ class GrindService extends System.ServiceDelegate {
     function sendWorkout() {
         // A service run has a short lifetime. The stored cursor lets a future
         // wake continue even if the OS terminates this one between requests.
-        if (requests >= 3 || foreground()) { return false; }
+        if (requests >= 3 || foreground()) {
+            SyncTrace.note("xb_" + sid, "deferred", null);
+            return false;
+        }
         var packet = Storage.getValue("bu_" + sid + "_" + index);
         if (!(packet instanceof Lang.Dictionary)) { return false; }
         ended = packet["ended_at"] != null;
         requests += 1;
+        SyncTrace.note("xb_" + sid, "attempts", null);
         try {
             Communications.makeWebRequest(Secrets.API_BASE + "/sessions?compact=1", packet, {
                 :method => Communications.HTTP_REQUEST_METHOD_POST,
@@ -96,12 +109,17 @@ class GrindService extends System.ServiceDelegate {
             }, method(:onWorkout));
             return true;
         } catch (e) {
+            SyncTrace.note("xb_" + sid, "failed", -1);
             return false;
         }
     }
 
     function onWorkout(code, data) {
         System.println("bg workout " + sid + " batch " + index + " -> " + code);
+        if (Storage.getValue("bt_" + sid) != null
+            && !((code == 200 || code == 201) && data instanceof Lang.Dictionary && data["ok"] == true)) {
+            SyncTrace.note("xb_" + sid, "failed", code);
+        }
         if ((code == 200 || code == 201) && data instanceof Lang.Dictionary && data["ok"] == true
             && Storage.getValue("bu_" + sid + "_" + index) != null) {
             if (ended) {
@@ -115,6 +133,7 @@ class GrindService extends System.ServiceDelegate {
                     } else {
                         // The server did not confirm all staged sets. Let the
                         // foreground reconcile from the complete local copy.
+                        SyncTrace.note("xb_" + sid, "no_receipt", code);
                         Storage.setValue("bt_" + sid, 0);
                     }
                 }

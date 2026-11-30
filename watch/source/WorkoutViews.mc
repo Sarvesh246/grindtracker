@@ -49,6 +49,7 @@ class SetView extends TickView {
 
     function repText(c, auto, reviewing) {
         if (auto != null) { return auto.toString(); }
+        if (Workout.blindReps()) { return c["r"].toString(); }
         if (!reviewing && Workout.setRunning() && Reps.awaitingOffer()) { return "--"; }
         return c["r"].toString();
     }
@@ -61,7 +62,8 @@ class SetView extends TickView {
         // The rep counter's number, once it is sure, unless you've set reps
         // yourself this set. Not saved until the set is logged.
         var reviewing = Workout.setEnded() && Reps.finishBy == null;
-        var auto = reviewing ? c["reviewAuto"] : Reps.offer();
+        var blind = Workout.blindReps();
+        var auto = blind ? null : reviewing ? c["reviewAuto"] : Reps.offer();
         displayedOffer = auto;
         Draw.clear(dc);
         Draw.status(dc, hr);
@@ -101,12 +103,20 @@ class SetView extends TickView {
         dc.setColor(c["f"] == 0 ? Config.ACCENT : Config.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(left + ww / 2, ly, lf, c["w"].toFloat() == 0.0 ? "BODYWEIGHT" : unit.toUpper(), Draw.C);
         dc.setColor(c["f"] == 1 ? Config.ACCENT : Config.DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(rx + rw / 2, ly, lf, reviewing ? (auto == null ? "MANUAL REPS" : "AUTO REPS") : Reps.repLabel(), Draw.C);
+        var repLabel = blind ? (reviewing ? "COUNTED REPS" : "REPS")
+            : reviewing ? (auto == null ? "MANUAL REPS" : "AUTO REPS") : Reps.repLabel();
+        dc.drawText(rx + rw / 2, ly, lf, repLabel, Draw.C);
 
         // Tap columns.
         dc.setColor(Config.DIM, Graphics.COLOR_TRANSPARENT);
         dc.drawText(dc.getWidth() * 0.12, cy, Graphics.FONT_MEDIUM, "-", Draw.C);
         dc.drawText(dc.getWidth() * 0.88, cy, Graphics.FONT_MEDIUM, "+", Draw.C);
+
+        var last = e["last"];
+        if (c["sn"] == 1 && !Workout.setRunning() && last != null) {
+            Draw.line(dc, 0.675, [Graphics.FONT_XTINY],
+                "Last " + Logic.fmtLoad(last[0]) + " × " + last[1], Config.DIM);
+        }
 
         // Set count and the whole rep target on one line; the target is
         // never cut off (shorter forms drop words, never numbers).

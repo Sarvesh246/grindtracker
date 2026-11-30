@@ -78,6 +78,47 @@ module Health {
         try { Store.del("alive"); } catch (e) { }
     }
 
+    function syncReceipt(m, delivery, at) {
+        try {
+            var sid = m["id"];
+            var data = {
+                "session_id" => sid, "phase" => "receipt", "delivery" => delivery,
+                "saved_at" => m["saved_at"] == null ? null : Logic.isoUtc(m["saved_at"]),
+                "hr" => Store.sensorPending(sid) ? "pending" : m["hr_expected"] == true ? "stored" : "unknown"
+            };
+            traceFields(data, "fg_", Store.get("xf_" + sid));
+            traceFields(data, "bg_", Store.get("xb_" + sid));
+            record("workout_sync", at, data);
+        } catch (e) { }
+    }
+
+    function syncHeartDone(sid) {
+        try {
+            var data = { "session_id" => sid, "phase" => "heart_rate", "hr" => "stored" };
+            traceFields(data, "hr_", Store.get("xh_" + sid));
+            record("workout_sync", now(), data);
+            Store.del("xh_" + sid);
+        } catch (e) { }
+    }
+
+    function syncBlocked(sid, reason) {
+        try {
+            var m = Store.meta(sid);
+            if (m == null) { return; }
+            var data = { "session_id" => sid, "phase" => "blocked", "reason" => reason,
+                "saved_at" => m["saved_at"] == null ? null : Logic.isoUtc(m["saved_at"]) };
+            traceFields(data, "fg_", Store.get("xf_" + sid));
+            traceFields(data, "bg_", Store.get("xb_" + sid));
+            record("workout_sync", now(), data);
+        } catch (e) { }
+    }
+
+    function traceFields(data, prefix, trace) {
+        if (!(trace instanceof Lang.Dictionary)) { return; }
+        var keys = trace.keys();
+        for (var i = 0; i < keys.size(); i++) { data[prefix + keys[i]] = trace[keys[i]]; }
+    }
+
     function record(kind, at, data) {
         if (!Lab.enabled() || Config.DEMO_DATA) { return; }
         try {

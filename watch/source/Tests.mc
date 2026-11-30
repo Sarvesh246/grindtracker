@@ -259,7 +259,7 @@ function testWorkoutFlow(logger) {
     Workout.adjustRest(-300);
     ok = T.ck(logger, "rest never negative", Workout.restLeft() <= 0 && Workout.restLeft() > -2) && ok;
     Workout.endRest();
-    ok = T.ck(logger, "rest taken recorded", !Workout.inRest() && Workout.cur["rs"] != null && Workout.cur["rs"] >= 0) && ok;
+    ok = T.ck(logger, "skipping the timer waits for the next set to measure rest", !Workout.inRest() && Workout.cur["rs"] == null) && ok;
 
     // Crash: lose everything in memory.
     Workout.cur = null; Workout.plan = null; Workout.meta = null; Workout.sets = null;
@@ -268,6 +268,7 @@ function testWorkoutFlow(logger) {
         && Workout.cur["sn"] == 2 && Workout.sets[0]["r"] == 13 && Workout.sets[0]["n"] == 1) && ok;
 
     ok = T.ck(logger, "second set moves on", !T.completeSet()) && ok;
+    ok = T.ck(logger, "the second set has the measured gap", Workout.sets[1]["rs"] != null && Workout.sets[1]["rs"] >= 0) && ok;
     ok = T.ck(logger, "next exercise defaults", Workout.cur["ei"] == 1 && Workout.cur["sn"] == 1
         && Workout.cur["w"] == 0.0 && Workout.cur["r"] == 8 && Workout.cur["f"] == 0) && ok;
     ok = T.ck(logger, "rest from finished exercise", Workout.cur["rd"] == 60) && ok;
@@ -440,8 +441,8 @@ function testExerciseOrder(logger) {
     Workout.choose(0);
     Workout.cur["r0"] = Workout.now() - 31;
     Workout.cur["re"] = Workout.cur["r0"] + 30;
-    ok = T.ck(logger, "rest can expire inside the picker and records the full interval once",
-        Workout.expireRest() && !Workout.expireRest() && Workout.cur["rs"] == 30 && Workout.cur["ei"] == 0) && ok;
+    ok = T.ck(logger, "rest can expire inside the picker without finalizing actual rest",
+        Workout.expireRest() && !Workout.expireRest() && Workout.cur["rs"] == null && Workout.cur["ei"] == 0) && ok;
 
     Workout.skipExercise(); // oops
     ok = T.ck(logger, "skip moves on", Workout.cur["ei"] == 1 && Workout.isSkipped(0)) && ok;
@@ -1091,19 +1092,63 @@ function testRestRecoveryAndStrayInput(logger) {
     T.completeSet();
     var input = new SetDelegate();
     input.onSelect();
-    Workout.cur["r0"] = Workout.now() - 3600;
+    Workout.sets[0]["t"] = Workout.now() - 120;
+    Store.putSet(Workout.cur["sid"], 0, Workout.sets[0]);
+    Workout.cur["r0"] = Workout.sets[0]["t"];
     Workout.cur["re"] = Workout.cur["r0"] + 60;
     Workout.saveCur();
     Workout.load(); Workout.resume();
-    var ok = T.ck(logger, "expired rest restores next setup and records only the scheduled minute",
-        !Workout.inRest() && !Workout.setRunning() && Workout.cur["rs"] == 60 && Workout.sets.size() == 1);
+    var ok = T.ck(logger, "expired rest restores next setup and waits for START",
+        !Workout.inRest() && !Workout.setRunning() && Workout.cur["rs"] == null && Workout.sets.size() == 1);
     Workout.endRest(); Workout.adjustRest(15);
-    ok = T.ck(logger, "stray rest actions leave the next setup intact", Workout.cur["rs"] == 60 && !Workout.inRest()) && ok;
+    ok = T.ck(logger, "stray rest actions leave the next setup intact", Workout.cur["rs"] == null && !Workout.inRest()) && ok;
     T.completeSet();
+    ok = T.ck(logger, "measured rest includes time after the buzz even after a restart",
+        Workout.sets[1]["rs"] >= 120 && Workout.sets[1]["rs"] <= 125) && ok;
     input.onSelect();
     Workout.finish(false);
     input.onSelect();
     return T.ck(logger, "stale set inputs after finish do not restart a workout", !Workout.active()) && ok;
+}
+
+(:test)
+function testIncrementPriorSetAndBlindReview(logger) {
+    var before = Lab.enabled();
+    var repsBefore = Reps.enabled();
+    Lab.setEnabled(true);
+    Reps.setEnabled(true);
+    Store.put("blindReps", true);
+    var plan = Store.trimPlan({
+        "date" => "2026-11-30", "unit" => "kg",
+        "workout" => { "id" => "push", "name" => "Push", "exercises" => [{
+            "id" => "e", "name" => "Press", "sets" => 1, "reps" => 10, "weight" => 70,
+            "step" => 2.5, "last" => [67.5, 9]
+        }] }
+    });
+    Workout.start(plan);
+    Store.del("blindReps");
+    var sid = Workout.cur["sid"];
+    var ok = T.ck(logger, "plan keeps prior result separately from the prefill",
+        Workout.ex()["last"][0] == 67.5 && Workout.ex()["last"][1] == 9 && Workout.cur["w"] == 70 && Workout.cur["r"] == 10);
+    Workout.adjust(1, null);
+    ok = T.ck(logger, "button uses equipment increment", Workout.cur["w"] == 72.5) && ok;
+    Workout.beginSet();
+    Workout.endSetMotion();
+    Workout.reviewSet(8);
+    ok = T.ck(logger, "hand-count check records the candidate without exposing AUTO",
+        Workout.blindReps() && Workout.cur["reviewAuto"] == null && Workout.cur["reviewCount"] == 8) && ok;
+    Workout.adjust(-1, null);
+    Workout.logDisplayedSet(Workout.cur["reviewAuto"]);
+    var record = Store.get("lb_" + Workout.sets[0]["id"])["body"];
+    ok = T.ck(logger, "rep evidence keeps the hidden count and the actual reps separately",
+        record["diag"]["hand_counted"] == true && record["diag"]["review_auto_ready"] == true
+        && record["diag"]["rep_button_presses"] == 1 && record["diag"]["shown_reps"] == null
+        && record["diag"]["review_count"] == 8 && record["logged_reps"] == 9) && ok;
+    Workout.finish(false);
+    Lab.dropSession(sid);
+    Lab.setEnabled(before);
+    Reps.setEnabled(repsBefore);
+    return ok;
 }
 
 (:test)

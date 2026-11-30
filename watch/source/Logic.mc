@@ -149,7 +149,11 @@ module Logic {
             "sets" => out
         };
         var finalBatch = meta["en"] != null && out.size() == pendingCount(sets);
-        if (finalBatch) { p["ended_at"] = isoUtc(meta["en"]); }
+        if (finalBatch) {
+            p["ended_at"] = isoUtc(meta["en"]);
+            if (meta["actual_rest"] == true) { p["actual_rest"] = true; }
+            if (meta["hr_expected"] == true) { p["hr_trace_expected"] = true; }
+        }
         var hr = {};
         if (validHr(meta["ha"])) { hr["avg"] = meta["ha"]; }
         if (validHr(meta["hm"])) { hr["max"] = meta["hm"]; }

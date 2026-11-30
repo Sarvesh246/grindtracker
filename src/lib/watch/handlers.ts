@@ -443,12 +443,20 @@ export function watchSessions(request: Request, deps: WatchDeps): Promise<Respon
       return watchJson({ sensor: { status: 'stored' } }, 200)
     }
 
-    const rpc = parsed.data.saved_upload ? 'watch_ingest_saved_session'
+    const compact = new URL(request.url).searchParams.get('compact') === '1'
+    const receipted = parsed.data.saved_upload && parsed.data.ended_at
+    const rpc = receipted ? 'watch_ingest_workout_receipt' : parsed.data.saved_upload ? 'watch_ingest_saved_session'
       : parsed.data.batch_upload ? 'watch_ingest_session' : 'watch_sync_session'
     const { data, error } = await deps.rpc(rpc, {
       p_user: auth.userId,
       p_session: toSyncPayload(parsed.data),
       ...(parsed.data.expected_sets === undefined ? {} : { p_expected_count: parsed.data.expected_sets }),
+      ...(receipted ? {
+        p_device: auth.deviceId,
+        p_delivery: compact ? 'background' : 'foreground',
+        p_actual_rest: parsed.data.actual_rest === true,
+        p_hr_expected: parsed.data.hr_trace_expected === true || !!body?.trace?.some(reading => reading > 0),
+      } : {}),
     })
     if (error) {
       const known = SYNC_ERRORS.find(([prefix]) => error.message.includes(prefix))
@@ -479,7 +487,7 @@ export function watchSessions(request: Request, deps: WatchDeps): Promise<Respon
       })
     }
     const status = result.session.created ? 201 : 200
-    if (new URL(request.url).searchParams.get('compact') === '1') {
+    if (compact) {
       const response = data as {
         sets?: { accepted?: string[]; duplicate?: string[]; updated?: string[]; rejected?: unknown[] }
         stats?: { current_streak?: number }

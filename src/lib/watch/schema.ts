@@ -24,7 +24,7 @@ const watchSetSchema = z.strictObject({
   weight: z.number().min(0).max(2000),
   unit: z.enum(['lbs', 'kg']),
   completed_at: isoUtc,
-  rest_seconds: z.int().min(0).max(3600).nullish(),
+  rest_seconds: z.int().min(0).max(86_400).nullish(),
   is_warmup: z.boolean().optional(),
   // GRIND Body (migration 59). Heart rate the watch saw for this set: its peak,
   // the reading when it was logged, and how far it fell 60 s into the rest.
@@ -69,6 +69,8 @@ export const watchSessionSchema = z
     hr: watchHrSchema.nullish(),
     batch_upload: z.boolean().optional(),
     saved_upload: z.literal(true).optional(),
+    actual_rest: z.literal(true).optional(),
+    hr_trace_expected: z.literal(true).optional(),
     expected_sets: z.int().min(1).max(512).optional(),
     sensor_retry: z.boolean().optional(),
     sets: z.array(watchSetSchema).max(MAX_SETS_PER_REQUEST).default([]),
@@ -306,7 +308,7 @@ const telemetryValue = z.union([
  *  saved workout's battery, memory, counter timing and upload outcomes. */
 export const watchTelemetrySchema = z.strictObject({
   id: uuid,
-  kind: z.enum(['unclean_exit', 'session']),
+  kind: z.enum(['unclean_exit', 'session', 'workout_sync']),
   at: isoUtc.nullish(),
   app_version: z.string().max(32).nullish(),
   data: z.record(z.string().max(32), telemetryValue).refine(d => Object.keys(d).length <= 40, { message: 'at most 40 fields' }),

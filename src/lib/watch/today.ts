@@ -24,6 +24,9 @@ export interface TodayContextExercise {
   rest_seconds: number | null
   sort_order: number
   last_weight: number | null
+  last_reps?: number | null
+  watch_step_lbs?: number | null
+  watch_step_kg?: number | null
 }
 
 export interface TodayContext {
@@ -33,6 +36,7 @@ export interface TodayContext {
   rotation: UserRotation | null
   flex_days: string[]
   last_completion: { day: string; completed_at: string } | null
+  watch_steps?: { lbs: number; kg: number } | null
 }
 
 export interface TodayExercise {
@@ -47,6 +51,8 @@ export interface TodayExercise {
   weight: number | null
   /** Seconds the plan calls for after a working set; null = device default. */
   rest: number | null
+  step?: number
+  last?: [weight: number, reps: number]
   /** Rep counter settings tuned on this user's sets of this exercise
    *  (migration 68, attachTuning). Absent = the counter's defaults. */
   tune?: Record<string, number>
@@ -124,14 +130,18 @@ export function buildTodayPayload(
       const [reps, repsMax] = parseRepsTarget(e.reps_target)
       // Canonical lbs; same prefill order as a live web workout.
       const lbs = e.weight_target ?? e.last_weight
+      const inUnit = (weight: number) => round1(unit === 'kg' ? Number(weight) / LBS_PER_KG : Number(weight))
+      const step = (unit === 'kg' ? e.watch_step_kg : e.watch_step_lbs) ?? ctx.watch_steps?.[unit]
       return {
         id: e.id,
         name: e.name.length > MAX_NAME_CHARS ? e.name.slice(0, MAX_NAME_CHARS - 1) + '…' : e.name,
         sets: e.sets_target,
         reps,
         reps_max: repsMax,
-        weight: lbs == null ? null : round1(unit === 'kg' ? Number(lbs) / LBS_PER_KG : Number(lbs)),
+        weight: lbs == null ? null : inUnit(lbs),
         rest: e.rest_seconds ?? null,
+        ...(step != null ? { step } : {}),
+        ...(e.last_weight != null && e.last_reps != null ? { last: [inUnit(e.last_weight), e.last_reps] } : {}),
       }
     })
 

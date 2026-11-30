@@ -101,7 +101,7 @@ module Lab {
     }
 
     // A set was just logged from a live window. Call before the window closes.
-    function capture(sid, set, ex, displayed, startedAt, unit) {
+    function capture(sid, set, ex, displayed, cur, unit) {
         if (!enabled() || Config.DEMO_DATA) { return; }
         try {
             var m = Reps.snapshot();
@@ -111,7 +111,14 @@ module Lab {
             body["set_number"] = set["n"]; body["weight"] = set["w"]; body["unit"] = unit;
             body["logged_reps"] = set["r"]; body["auto_reps"] = set["ra"]; body["auto_shown"] = set["ar"] == true;
             m["diag"]["shown_reps"] = displayed;
-            body["typed"] = Reps.manual; body["started_at"] = startedAt == null ? null : Logic.isoUtc(startedAt);
+            m["diag"]["review_count"] = cur["reviewCount"];
+            m["diag"]["review_auto_ready"] = cur["reviewCount"] != null;
+            m["diag"]["rep_button_presses"] = cur["repEdits"] == null ? 0 : cur["repEdits"];
+            m["diag"]["no_offer"] = cur["noAuto"];
+            m["diag"]["hand_counted"] = cur["blind"] == true && cur.hasKey("reviewCount");
+            m["diag"]["saved_reps"] = set["r"];
+            body["typed"] = Reps.manual;
+            body["started_at"] = cur["setAt"] == null ? null : Logic.isoUtc(cur["setAt"]);
             body["finished_at"] = Logic.isoUtc(set["t"]);
             body["rate_hz"] = 12.5;
             body["events"] = m["events"]; body["diag"] = m["diag"]; body["app_version"] = VERSION;

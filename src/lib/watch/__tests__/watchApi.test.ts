@@ -11,6 +11,7 @@ import { buildTodayPayload, parseRepsTarget, MAX_TODAY_EXERCISES, type TodayCont
 import { watchDaily, watchPing, watchRepLab, watchSessions, watchTelemetry, watchToday, watchReadiness, decodeI16, stepsPerSample, toSyncPayload, type WatchDeps, type RpcResult } from '../handlers'
 import { watchSessionSchema } from '../schema'
 import { todayBody } from '../body'
+import { parseWatchWeightStep } from '../weightStep'
 
 const TOKEN = 'gwt_' + 'a1'.repeat(32)
 const NOW = new Date('2026-11-16T18:00:00Z')
@@ -207,6 +208,24 @@ describe('POST /sessions validation', () => {
 })
 
 describe('POST /sessions responses', () => {
+  it('attributes a completed upload to the authenticated device and identifies background delivery', async () => {
+    const deps = fakeDeps({
+      watch_ingest_workout_receipt: args => {
+        assert.equal(args.p_device, 'd1')
+        assert.equal(args.p_user, USER)
+        assert.equal(args.p_delivery, 'background')
+        assert.equal(args.p_actual_rest, true)
+        assert.equal(args.p_hr_expected, true)
+        assert.equal(args.p_expected_count, 1)
+        return { data: { session: { created: true, status: 'completed' }, sets: { accepted: [SET1] } }, error: null }
+      },
+    })
+    const res = await watchSessions(req('/sessions?compact=1', { body: session({
+      ended_at: '2026-11-16T17:25:00Z', expected_sets: 1, saved_upload: true, actual_rest: true, hr_trace_expected: true,
+    }) }), deps)
+    assert.equal(res.status, 201)
+    assert.equal((await res.json()).ok, true)
+  })
   const ok = (created: boolean, completedNow = false): RpcResult => ({
     data: {
       session: {
@@ -320,6 +339,25 @@ describe('GET /today payload', () => {
     assert.equal(p.workout.exercises[0].weight, 102.1)
   })
 
+  it('applies the active unit increment and preserves prior results separately from the target', () => {
+    const settings = ctx({
+      watch_steps: { lbs: 2.5, kg: 2.5 },
+      exercises: [
+        ex({ id: 'a', weight_target: 135, last_weight: 120, last_reps: 10, watch_step_kg: 1.2 }),
+        ex({ id: 'b', last_weight: 0, last_reps: 0 }),
+      ],
+    })
+    const lbs = buildTodayPayload(settings, 'lbs').workout!.exercises
+    const kg = buildTodayPayload(settings, 'kg').workout!.exercises
+    assert.deepEqual(lbs.map(({ step, last }) => [step, last]), [[2.5, [120, 10]], [2.5, [0, 0]]])
+    assert.deepEqual(kg.map(({ step, last }) => [step, last]), [[1.2, [54.4, 10]], [2.5, [0, 0]]])
+    assert.equal(lbs[0].weight, 135)
+    assert.equal(kg[0].weight, 61.2)
+    assert.equal(lbs[0].reps_max, 12)
+    assert.equal(parseWatchWeightStep('2,5'), 2.5)
+    for (const invalid of ['', '0', '0.05', '101', '1e1', '2.5 lb']) assert.equal(parseWatchWeightStep(invalid), null)
+  })
+
   it('clear empty responses for rest days and no plan', () => {
     assert.deepEqual(buildTodayPayload(ctx({ is_rest_day: true }), 'lbs'), {
       date: '2026-11-16', unit: 'lbs', workout: null, reason: 'rest_day',
@@ -373,7 +411,8 @@ describe('GET /today payload', () => {
 
   it('stays under 4 KB even for a maxed-out day', () => {
     const many = Array.from({ length: 60 }, (_, i) =>
-      ex({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, name: 'W'.repeat(80), sort_order: i, weight_target: 1234.5, rest_seconds: 300 }),
+      ex({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, name: 'W'.repeat(80), sort_order: i,
+        weight_target: 1234.5, rest_seconds: 300, last_weight: 1245, last_reps: 1000, watch_step_kg: 12.5 }),
     )
     const p = buildTodayPayload(ctx({ exercises: many }), 'kg')
     assert.ok(p.workout)

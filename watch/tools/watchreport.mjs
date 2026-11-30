@@ -352,13 +352,52 @@ function workoutHr(sessions) {
   console.log(`longest gap per workout: median ${median(longest)} s, worst ${Math.max(...longest)} s`)
 }
 
+function workoutDelivery(receipts, events) {
+  head('workout delivery')
+  const traces = new Map()
+  for (const event of events) {
+    const sid = event.data?.session_id
+    const phase = event.data?.phase
+    if (typeof sid !== 'string' || !['receipt', 'heart_rate', 'blocked'].includes(phase)) continue
+    const trace = traces.get(sid) ?? {}
+    trace[phase] = event
+    traces.set(sid, trace)
+  }
+  for (const receipt of receipts) {
+    const trace = traces.get(receipt.session_id)
+    const local = trace?.receipt?.data
+    const heart = trace?.heart_rate?.data
+    const savedAt = Date.parse(local?.saved_at)
+    const lag = (t(receipt.received_at) - savedAt) / 1000
+    console.log(`  ${receipt.session_id.slice(0, 8)} · ${receipt.workout_id} · ${receipt.set_count} sets · ${receipt.delivery} · received ${receipt.received_at} · HR trace ${receipt.hr_trace_status}`)
+    if (local) {
+      console.log(`    saved ${local.saved_at ?? 'unknown'} · ${lag >= 0 ? mins(lag) + ' to server receipt' : 'elapsed unavailable'} · build ${trace.receipt.app_version ?? 'unknown'}`)
+      console.log(`    requests: foreground ${local.fg_attempts ?? 0} (${local.fg_failed ?? 0} failures, ${local.fg_no_receipt ?? 0} unacknowledged), background ${local.bg_attempts ?? 0} (${local.bg_failed ?? 0} failures, ${local.bg_no_receipt ?? 0} unacknowledged) · phone disconnected ${local.bg_phone ?? 0} · retry deferred ${local.bg_deferred ?? 0}`)
+      if (local.fg_last_code != null || local.bg_last_code != null) {
+        console.log(`    last problem code: foreground ${local.fg_last_code ?? '—'}, background ${local.bg_last_code ?? '—'}`)
+      }
+    }
+    if (heart) console.log(`    all HR retries acknowledged ${trace.heart_rate.at} · ${heart.hr_attempts ?? 0} attempts, ${heart.hr_failed ?? 0} failures`)
+    traces.delete(receipt.session_id)
+  }
+  for (const [sid, trace] of traces) {
+    const blocked = trace.blocked
+    if (!blocked) continue
+    const d = blocked.data
+    console.log(`  ${sid.slice(0, 8)} · needs attention · ${d.reason ?? 'upload refused'} · saved ${d.saved_at ?? 'unknown'} · foreground attempts ${d.fg_attempts ?? 0}, background attempts ${d.bg_attempts ?? 0}`)
+  }
+  if (!receipts.length && ![...traces.values()].some(trace => trace.blocked)) console.log('No workout receipts or blocked uploads in this period.')
+}
+
 const iso = since.toISOString()
-const [syncs, daysRows, sessions] = await Promise.all([
+const [syncs, daysRows, sessions, receipts, workoutEvents] = await Promise.all([
   // hr_avg is migration 71; before it, read the rest.
   fetchAll('body_sync_log', 'user_id,local_date,received_at,source,taken_at,battery,charging,free_mem,hr_t,hr_v,hr_avg,diag', `received_at=gte.${iso}&order=received_at.asc`)
     .catch(() => fetchAll('body_sync_log', 'user_id,local_date,received_at,source,taken_at,battery,charging,free_mem,hr_t,hr_v,diag', `received_at=gte.${iso}&order=received_at.asc`)),
   fetchAll('daily_body', 'user_id,local_date,hr_series', `local_date=gte.${iso.slice(0, 10)}`),
   fetchAll('sessions', 'id,user_id,started_at,hr_step,hr_trace', `started_at=gte.${iso}&hr_trace=not.is.null&order=started_at.asc`),
+  fetchAll('watch_workout_receipts', 'session_id,workout_id,set_count,received_at,delivery,hr_trace_status', `received_at=gte.${iso}&order=received_at.asc,session_id.asc`),
+  fetchAll('watch_telemetry', 'at,app_version,data', `kind=eq.workout_sync&created_at=gte.${iso}&order=created_at.asc,id.asc`),
 ])
 console.log(`Watch report, last ${days} days`)
 backgroundSync(syncs)
@@ -370,3 +409,4 @@ respiration(syncs)
 sensors(syncs)
 workoutReads(syncs)
 workoutHr(sessions)
+workoutDelivery(receipts, workoutEvents)
