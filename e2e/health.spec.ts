@@ -34,7 +34,7 @@ const css =
 
 async function render(
   page: import('@playwright/test').Page,
-  options: { width?: number; light?: boolean; state?: string; view?: string; large?: boolean } = {}
+  options: { width?: number; light?: boolean; state?: string; view?: string; large?: boolean; fitnessAge?: number } = {}
 ) {
   await page.setViewportSize({ width: options.width ?? 390, height: 844 })
   await page.route('https://health.test/**', (route) =>
@@ -43,6 +43,11 @@ async function render(
       body: `<html class="${options.light ? 'light' : ''}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}body{overflow:auto!important;height:auto!important}html{${options.large ? 'font-size:200%;' : ''}}</style></head><body><div id="root"></div></body></html>`
     })
   )
+  await page.route('https://health.test/api/fitness-age?*', route => route.fulfill({
+    json: options.fitnessAge === undefined
+      ? { ok: false }
+      : { ok: true, result: { age: 36.8, grind: { age: options.fitnessAge } } },
+  }))
   await page.goto(
     `https://health.test/?state=${options.state ?? 'populated'}&view=${options.view ?? 'overview'}`
   )
@@ -53,6 +58,15 @@ async function render(
 
 const noOverflow = (page: import('@playwright/test').Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+
+test('Fitness age preview links to the Profile estimate from a narrow screen', async ({ page }) => {
+  await render(page, { width: 320, fitnessAge: 31 })
+  const preview = page.getByRole('region', { name: 'Fitness age and VO₂ max' })
+  await expect(preview.getByText('31', { exact: true })).toBeVisible()
+  await expect(preview.getByText('5 years younger than you are')).toBeVisible()
+  await expect(preview.getByRole('link', { name: 'View details' })).toHaveAttribute('href', '/profile#fitness-age')
+  expect(await noOverflow(page)).toBe(true)
+})
 
 for (const width of [320, 390, 430, 768, 1280])
   for (const light of [false, true]) {
@@ -326,7 +340,8 @@ test('Settings: a Garmin export zip is previewed and imported in batches through
   await page.goto('https://settings.test/?garmin')
   const settings = page.getByRole('region', { name: 'Sleep & health sources' })
   const garmin = settings.getByRole('region', { name: 'Garmin Connect Personal' })
-  await expect(garmin.getByText('Connected', { exact: true })).toBeVisible()
+  const connection = garmin.getByText('Connected', { exact: true })
+  await expect(connection).toBeVisible()
   await expect(settings).toHaveCSS('border-top-left-radius', '18px')
   const food = garmin.getByRole('switch', { name: 'Food logs' })
   await food.click()
@@ -338,6 +353,11 @@ test('Settings: a Garmin export zip is previewed and imported in batches through
   await garmin.getByText('Latest Garmin coverage check').click()
   await expect(garmin.getByText('Sleep totals and score')).toBeVisible()
   await page.setViewportSize({ width: 320, height: 844 })
+  expect(await connection.evaluate(el => {
+    const text = document.createRange()
+    text.selectNodeContents(el)
+    return el.getBoundingClientRect().right - text.getBoundingClientRect().right
+  })).toBeGreaterThanOrEqual(8)
   await settings.getByText('Garmin sync script', { exact: true }).click()
   await expect(settings.getByText('Download garmin-sleep-sync.py')).toBeVisible()
   await expect(settings.getByRole('button', { name: 'Copy Windows PowerShell commands' })).toBeVisible()

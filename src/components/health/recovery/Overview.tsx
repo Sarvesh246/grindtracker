@@ -996,7 +996,7 @@ export function LongGame({ data, date }: { data: HealthSummary; date: string }) 
     .join('')
   const latest = points.at(-1)
   const change = latest != null ? latest - points[0] : 0
-  const gap = fitness ? Math.round(fitness.actual) - Math.round(fitness.age) : 0
+  const gap = fitness ? Math.floor(fitness.actual) - Math.round(fitness.age) : 0
   return (
     <section
       className="rcv-card rcv-card-pad rcv-a-long rcv-rise rcv-only-mobile"
@@ -1004,26 +1004,29 @@ export function LongGame({ data, date }: { data: HealthSummary; date: string }) 
       aria-label="Fitness age and VO₂ max"
     >
       <div className="rcv-long">
-        <div>
+        <div className="rcv-long-age">
           <span className="rcv-label rcv-label--strong">Fitness age</span>
           {fitness ? (
             <>
-              <span>
-                <strong className="rcv-display" style={{ fontSize: 52, lineHeight: 0.9 }}>
+              <span className="rcv-long-estimate">
+                <strong className="rcv-display">
                   {Math.round(fitness.age)}
                 </strong>
-                <span className="rcv-muted" style={{ fontSize: 13, marginLeft: 6 }}>
-                  yrs
+                <span>
+                  years
                 </span>
               </span>
-              <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              <span className="rcv-long-comparison">
                 {gap === 0
                   ? 'Same as your age'
-                  : `${Math.abs(gap)} ${gap > 0 ? 'younger' : 'older'} than you are`}
+                  : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? 'year' : 'years'} ${gap > 0 ? 'younger' : 'older'} than you are`}
               </span>
+              <Link className="rcv-link rcv-long-link" href="/profile#fitness-age">
+                View details <ChevronRight size={14} />
+              </Link>
             </>
           ) : (
-            <Link className="rcv-link" href="/profile" style={{ fontSize: 13 }}>
+            <Link className="rcv-link rcv-long-link" href="/profile#fitness-age">
               Set it up
               <ChevronRight size={14} />
             </Link>

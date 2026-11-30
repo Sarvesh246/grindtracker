@@ -1844,13 +1844,32 @@ html.reduce-motion .rcv .rcv-draw {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  align-items: end;
+  align-items: stretch;
 }
 .rcv-long > div {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
+.rcv-long .rcv-long-age {
+  padding-inline-end: 12px;
+  border-inline-end: 1px solid var(--border);
+}
+.rcv-long-estimate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 5px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.rcv-long-estimate strong {
+  color: var(--accent-text);
+  font-size: clamp(2.5rem, 12vw, 3.5rem);
+  line-height: 0.95;
+}
+.rcv-long-comparison { color: var(--text-secondary); font-size: 12px; line-height: 1.3; }
+.rcv-long-link { min-height: 44px; width: fit-content; font-size: 12px; }
 .rcv-mini-hyp {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);

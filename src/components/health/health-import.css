@@ -261,7 +261,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 7px;
+  inline-size: max-content;
+  padding: 3px 9px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   background: var(--surface);
@@ -271,7 +272,8 @@
 }
 .gp-pill::before {
   content: '';
-  flex: 0 0 6px;
+  flex: none;
+  width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--text-muted);
