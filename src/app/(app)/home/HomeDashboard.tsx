@@ -1768,9 +1768,6 @@ export default function HomeDashboard({
             </div>
           </div>
         )}
-        {!demoMode && lastSession && loadSuggestions.length > 0 && (
-          <NextWorkoutLoads key={lastSession.id} userId={userId} suggestions={loadSuggestions} />
-        )}
         {(body?.garminMorning || body?.charge) && <div className="home-body-row">
         {body?.garminMorning && (
           <Link className="home-garmin-morning" href="/progress/health#signals">
@@ -1858,6 +1855,10 @@ export default function HomeDashboard({
 
       </div>{/* end right column */}
       </div>{/* end home-grid */}
+
+      {!demoMode && lastSession && loadSuggestions.length > 0 && (
+        <NextWorkoutLoads key={lastSession.id} userId={userId} suggestions={loadSuggestions} />
+      )}
 
       {/* Passive confirmation for the resume-block actions (save / discard). */}
       {actionToastExit.data && (
