@@ -4,7 +4,7 @@
 Live and in daily use: workout logging, streaks/XP/badges, rest days, flex days,
 progress photos, onboarding, web push, offline set queue, Coach, friends and
 leaderboard, and a token-authenticated API for a Garmin watch app (`/api/watch/v1`).
-Schema migrations run through `docs/sql/75-*.sql`.
+Schema migrations run through `docs/sql/91-*.sql`.
 
 One developer, but a **multi-user app**: friends, a leaderboard and public
 usernames mean RLS and per-caller authorization are required everywhere.
