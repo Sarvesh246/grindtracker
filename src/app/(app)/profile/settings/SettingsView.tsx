@@ -124,12 +124,13 @@ function Switch({
       <span style={{
         position: 'absolute',
         top: '3px',
-        left: checked ? '21px' : '3px',
+        left: '3px',
+        transform: checked ? 'translateX(18px)' : 'translateX(0)',
         width: '20px',
         height: '20px',
         borderRadius: '9999px',
         backgroundColor: checked ? 'var(--on-accent)' : 'var(--text-muted)',
-        transition: 'left 150ms ease',
+        transition: 'transform 150ms ease',
       }} />
     </button>
   )
@@ -914,12 +915,15 @@ export default function SettingsView({
             <div style={{
               position: 'absolute',
               top: '3px',
-              left: unit === 'metric' ? '3px' : 'calc(50% + 1px)',
+              left: '3px',
+              // 100% is the thumb's own width (50% - 4px): +2px lands it at the
+              // old `calc(50% + 1px)` offset without animating layout.
+              transform: unit === 'metric' ? 'translateX(0)' : 'translateX(calc(100% + 2px))',
               width: 'calc(50% - 4px)',
               height: 'calc(100% - 6px)',
               backgroundColor: 'var(--accent)',
               borderRadius: '9999px',
-              transition: 'left 150ms ease',
+              transition: 'transform 150ms ease',
             }} />
           </button>
         </div>

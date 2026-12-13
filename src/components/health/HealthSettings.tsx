@@ -131,6 +131,7 @@ export default function HealthSettings() {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 12 }}>
         <button
           type="button"
+          className="press"
           data-haptic="light"
           onClick={() => void toggle()}
           disabled={busy || enabled == null || demoMode}
@@ -148,6 +149,7 @@ export default function HealthSettings() {
         </button>
         <button
           type="button"
+          className="press"
           data-haptic="light"
           onClick={() => void exportHealth()}
           disabled={busy || demoMode || enabled == null}

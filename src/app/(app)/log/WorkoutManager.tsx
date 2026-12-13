@@ -1447,10 +1447,11 @@ export default function WorkoutManager({ onClose, onChanged, initialNewDay = fal
                         >
                           <span style={{
                             position: 'absolute', top: '3px',
-                            left: ex.active ? '19px' : '3px',
+                            left: '3px',
+                            transform: ex.active ? 'translateX(16px)' : 'translateX(0)',
                             width: '16px', height: '16px', borderRadius: '50%',
                             backgroundColor: ex.active ? 'var(--bg)' : 'var(--text-muted)',
-                            transition: 'left 150ms ease',
+                            transition: 'transform 150ms ease',
                           }} />
                         </button>
                         <button className="hover-reveal"
@@ -1598,10 +1599,11 @@ export default function WorkoutManager({ onClose, onChanged, initialNewDay = fal
                     }}>
                       <div style={{
                         position: 'absolute', top: '3px',
-                        left: flexDays.has(dayKey) ? '21px' : '3px',
+                        left: '3px',
+                        transform: flexDays.has(dayKey) ? 'translateX(18px)' : 'translateX(0)',
                         width: '20px', height: '20px', borderRadius: '50%',
                         backgroundColor: flexDays.has(dayKey) ? 'var(--bg)' : 'var(--text-muted)',
-                        transition: 'left 150ms ease',
+                        transition: 'transform 150ms ease',
                       }} />
                     </div>
                   </button>
@@ -1637,10 +1639,11 @@ export default function WorkoutManager({ onClose, onChanged, initialNewDay = fal
                     }}>
                       <div style={{
                         position: 'absolute', top: '3px',
-                        left: !isDayDisabled(exercises, dayKey) ? '21px' : '3px',
+                        left: '3px',
+                        transform: !isDayDisabled(exercises, dayKey) ? 'translateX(18px)' : 'translateX(0)',
                         width: '20px', height: '20px', borderRadius: '50%',
                         backgroundColor: !isDayDisabled(exercises, dayKey) ? 'var(--bg)' : 'var(--text-muted)',
-                        transition: 'left 150ms ease',
+                        transition: 'transform 150ms ease',
                       }} />
                     </div>
                   </button>

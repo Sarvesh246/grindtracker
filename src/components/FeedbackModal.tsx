@@ -318,6 +318,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
               Thanks — it went straight to the developer. Every note actually gets read.
             </div>
             <button
+              className="press"
               onClick={onClose}
               style={{
                 width: '100%', height: 'var(--btn-md)',
@@ -341,6 +342,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
                 SEND FEEDBACK
               </div>
               <button
+                className="press"
                 onClick={onClose}
                 disabled={submitting}
                 aria-label="Close"
@@ -374,6 +376,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
                 return (
                   <button
                     key={c.key}
+                    className="press"
                     data-haptic="light"
                     onClick={() => setCategory(c.key)}
                     style={{
@@ -484,7 +487,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
               ))}
 
               {attachments.length < MAX_IMAGES && (
-                <button className="hover-border-dim"
+                <button className="press hover-border-dim"
                   onClick={() => fileInputRef.current?.click()}
                   style={{
                     width: '72px', height: '72px',
@@ -519,6 +522,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
 
             {/* Anonymous */}
             <button
+              className="press-card"
               onClick={() => setAnonymous(v => !v)}
               style={{
                 width: '100%',
@@ -562,6 +566,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
             {/* Actions */}
             <div style={{ display: 'flex', gap: '10px' }}>
               <button
+                className="press"
                 data-haptic="light"
                 onClick={onClose}
                 disabled={submitting}
@@ -579,6 +584,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
                 Cancel
               </button>
               <button
+                className="press"
                 data-haptic="medium"
                 onClick={handleSubmit}
                 disabled={submitting || !message.trim()}

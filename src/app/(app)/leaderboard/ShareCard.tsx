@@ -372,6 +372,7 @@ export default function ShareCard({
       </div>
 
       <button
+        className="press"
         onClick={handleShareImage}
         disabled={sharing}
         style={{
@@ -393,6 +394,7 @@ export default function ShareCard({
 
       {canShare && (
         <button
+          className="press"
           onClick={handleShareText}
           style={{
             marginTop: '12px',
@@ -411,6 +413,7 @@ export default function ShareCard({
       )}
 
       <button
+        className="press"
         onClick={onClose}
         style={{
           marginTop: '12px',

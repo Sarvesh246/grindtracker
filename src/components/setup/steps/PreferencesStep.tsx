@@ -203,12 +203,13 @@ export default function PreferencesStep({ onContinue }: { onContinue: () => void
               style={{
                 position: 'absolute',
                 top: '3px',
-                left: prefReduceMotion ? '23px' : '3px',
+                left: '3px',
+                transform: prefReduceMotion ? 'translateX(20px)' : 'translateX(0)',
                 width: '22px',
                 height: '22px',
                 borderRadius: '9999px',
                 backgroundColor: prefReduceMotion ? 'var(--on-accent)' : 'var(--text-muted)',
-                transition: 'left 150ms ease',
+                transition: 'transform 150ms ease',
               }}
             />
           </button>

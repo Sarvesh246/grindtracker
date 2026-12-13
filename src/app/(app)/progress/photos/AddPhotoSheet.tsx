@@ -179,6 +179,7 @@ export default function AddPhotoSheet({
           ADD PROGRESS PHOTOS
         </span>
         <button
+          className="press"
           onClick={onClose}
           disabled={submitting}
           aria-label="Close"
@@ -274,6 +275,7 @@ export default function AddPhotoSheet({
         ))}
         {attachments.length < MAX_FILES && !submitting && (
           <button
+            className="press"
             onClick={() => fileInputRef.current?.click()}
             style={{
               width: '72px', height: '72px', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--surface-elevated)',
@@ -367,6 +369,7 @@ function TagPill({
 }) {
   return (
     <button
+      className="press"
       data-haptic="light"
       onClick={onClick}
       disabled={disabled}

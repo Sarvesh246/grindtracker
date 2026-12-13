@@ -258,6 +258,7 @@ export default function CompletionModal({
 
         <div style={{ ...sectionStyle(6) }}>
           <button
+            className="press"
             data-haptic="medium"
             onClick={() => requestClose(onDone)}
             style={{
@@ -276,6 +277,7 @@ export default function CompletionModal({
 
           {onAskCoach && (
             <button
+              className="press"
               data-haptic="light"
               type="button"
               onClick={() => requestClose(onAskCoach)}
@@ -301,6 +303,7 @@ export default function CompletionModal({
 
           {onUndo && (
             <button
+              className="press"
               data-haptic="medium"
               onClick={() => void handleUndoClick()}
               disabled={undoBusy || closing}
