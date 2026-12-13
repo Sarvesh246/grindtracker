@@ -100,6 +100,12 @@ with AUTO. When motion is ambiguous, samples are interrupted, or a set runs
 beyond the 75-second motion window, enter reps yourself. Turn the feature off
 with Home MENU → Rep counting, or from the workout menu.
 
+Lifts the counter has never counted (6 or more recorded sets, none counted,
+on the current counter) come down from GRIND marked quiet. Their sets skip the
+end-of-set check and open review straight away with manual reps, while the
+motion is still recorded so the counter can learn them. A Hand-count check
+still runs the check on them, and a new counter version clears every mark.
+
 It counts a rep only when the wrist goes away and comes back, in the set's
 own rhythm, size and direction. That is what keeps out picking the weight up,
 re-racking, a sip of water, walking (step counter), fidgeting with your phone,

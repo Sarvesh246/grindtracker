@@ -1045,6 +1045,27 @@ describe('/today tuning and readiness', () => {
     assert.equal(p.workout.exercises[1].tune, undefined)
   })
 
+  it('marks exercises the counter cannot count yet, in either row shape', async () => {
+    for (const data of [['a'], [{ watch_rep_quiet: 'a' }]]) {
+      const res = await watchToday(req('/today'), fakeDeps({
+        watch_today_context: () => ({ data: todayCtx, error: null }),
+        watch_rep_quiet: args => {
+          assert.equal(typeof args.p_algo, 'string')
+          return { data, error: null }
+        },
+        watch_body_context: () => ({ data: { days: [], sessions: [], prefs: null }, error: null }),
+      }))
+      const p = (await res.json()) as { workout: { exercises: { id: string; auto?: number }[] } }
+      assert.deepEqual(p.workout.exercises.map(e => e.auto), [0, undefined])
+    }
+    const down = await watchToday(req('/today'), fakeDeps({
+      watch_today_context: () => ({ data: todayCtx, error: null }),
+      watch_rep_quiet: () => ({ data: null, error: { message: 'missing function' } }),
+      watch_body_context: () => ({ data: { days: [], sessions: [], prefs: null }, error: null }),
+    }))
+    assert.equal(down.status, 200)
+  })
+
   it('a failed tuning read leaves /today untouched', async () => {
     const res = await watchToday(req('/today'), fakeDeps({
       watch_today_context: () => ({ data: todayCtx, error: null }),

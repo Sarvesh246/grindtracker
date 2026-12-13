@@ -144,6 +144,16 @@ export function watchToday(request: Request, deps: WatchDeps): Promise<Response>
     } catch (err) {
       deps.log('watch_rep_tuning crashed', err)
     }
+    // Exercises the counter has never counted on this algorithm: the watch
+    // skips the end-of-set wait for them (migration 91). Optional, like tuning.
+    try {
+      const quiet = await deps.rpc('watch_rep_quiet', { p_user: auth.userId, p_algo: ALGO_VERSION })
+      if (!quiet.error && Array.isArray(quiet.data) && payload.workout) {
+        markQuiet(payload.workout.exercises, quiet.data as unknown[])
+      }
+    } catch (err) {
+      deps.log('watch_rep_quiet crashed', err)
+    }
 
     let body: TodayBody | null = null
     try {
@@ -269,6 +279,15 @@ function attachTuning(exercises: { id: string }[], rows: { exercise_id: string; 
   for (const e of exercises) {
     const p = byId.get(e.id)
     if (p && Object.keys(p).length) (e as { tune?: Record<string, number> }).tune = p
+  }
+}
+
+/** `auto: 0` on each exercise the counter can't count yet. The RPC returns a
+ *  set of ids, which PostgREST may hand back as strings or { fn: id } rows. */
+function markQuiet(exercises: { id: string }[], rows: unknown[]): void {
+  const ids = new Set(rows.map(r => typeof r === 'string' ? r : r && typeof r === 'object' ? Object.values(r)[0] : null))
+  for (const e of exercises) {
+    if (ids.has(e.id)) (e as { auto?: 0 }).auto = 0
   }
 }
 

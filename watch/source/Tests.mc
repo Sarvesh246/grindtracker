@@ -348,6 +348,32 @@ function testExercisePickerKeepsRepFallbackAndCurrentSet(logger) {
     return ok;
 }
 
+// A lift the counter has never counted (`auto: 0`) is reviewed the moment the
+// set ends, with manual reps, and says why; other lifts are unaffected, and a
+// hand-count check still measures the counter on a quiet lift.
+(:test)
+function testQuietLiftReviewsAtOnce(logger) {
+    Workout.start({ "id" => "push", "name" => "Push", "unit" => "lbs", "ex" => [
+        { "id" => "bench", "name" => "Bench", "sets" => 3, "reps" => 8, "weight" => 95, "rest" => 90, "auto" => 0 },
+        { "id" => "push", "name" => "Pushdown", "sets" => 3, "reps" => 12, "weight" => 42.5, "rest" => 90 }
+    ] });
+    var ok = T.ck(logger, "bench is quiet", Workout.quietReps());
+    Workout.beginSet();
+    Workout.endSetMotion();
+    Workout.reviewSet(null);
+    ok = T.ck(logger, "and says why", Workout.cur["noAuto"].equals("quiet")) && ok;
+    Workout.logDisplayedSet(null);
+    Workout.endRest();
+    Workout.choose(1);
+    ok = T.ck(logger, "pushdown is not", !Workout.quietReps()) && ok;
+    Workout.choose(0);
+    Workout.cur["blind"] = true;
+    ok = T.ck(logger, "a hand-count check is never quiet", !Workout.quietReps()) && ok;
+    Workout.cur["blind"] = false;
+    Workout.finish(false);
+    return ok;
+}
+
 (:test)
 function testDayPicker(logger) {
     // Start clean: a real run in the same simulator may have cached days.
@@ -1816,11 +1842,12 @@ function testRepTuningSettings(logger) {
     Reps.configure(null);
     ok = T.ck(logger, "and resets to defaults", (Reps.MIN_AC - 0.60).abs() < 0.001 && Reps.LAG_MIN == 8 && Reps.tuneTag.length() == 0) && ok;
     var plan = Store.trimPlan({ "date" => "2026-11-18", "unit" => "lbs", "workout" => { "id" => "push", "name" => "Push", "exercises" => [
-        { "id" => "a", "name" => "Bench", "sets" => 3, "reps" => 8, "reps_max" => null, "weight" => 135, "rest" => 90, "tune" => { "lag" => 7 } },
-        { "id" => "b", "name" => "Fly", "sets" => 3, "reps" => 12, "reps_max" => null, "weight" => 25, "rest" => 60, "tune" => "junk" }
+        { "id" => "a", "name" => "Bench", "sets" => 3, "reps" => 8, "reps_max" => null, "weight" => 135, "rest" => 90, "tune" => { "lag" => 7 }, "auto" => 0 },
+        { "id" => "b", "name" => "Fly", "sets" => 3, "reps" => 12, "reps_max" => null, "weight" => 25, "rest" => 60, "tune" => "junk", "auto" => "0" }
     ] } });
     ok = T.ck(logger, "plan keeps a valid tune and drops a junk one", plan != null && plan["ex"].size() == 2
         && plan["ex"][0]["tune"]["lag"] == 7 && plan["ex"][1]["tune"] == null) && ok;
+    ok = T.ck(logger, "plan keeps auto 0 and drops anything else", plan["ex"][0]["auto"] == 0 && !plan["ex"][1].hasKey("auto")) && ok;
     return ok;
 }
 

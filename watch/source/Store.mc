@@ -111,6 +111,8 @@ module Store {
                 // Anything malformed is dropped, never the plan.
                 var t = Reps.validTune(e["tune"]);
                 if (t != null) { x["tune"] = t; }
+                // The counter has never counted this lift: review without waiting.
+                if (e["auto"] instanceof Lang.Number && e["auto"] == 0) { x["auto"] = 0; }
                 ex.add(x);
             }
             out["ex"] = ex;

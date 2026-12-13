@@ -70,6 +70,9 @@ export interface TodayExercise {
   /** Rep counter settings tuned on this user's sets of this exercise
    *  (migration 68, attachTuning). Absent = the counter's defaults. */
   tune?: Record<string, number>
+  /** 0 = the counter has never counted this exercise on the current algorithm
+   *  (migration 91): the watch reviews the set at once instead of waiting. */
+  auto?: 0
 }
 
 /** One of the user's workout days, for the watch's day picker. */

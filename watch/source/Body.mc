@@ -20,7 +20,7 @@ using Toybox.UserProfile;
 // hour, never a list of every sample.
 (:background)
 module Body {
-    const BUILD_ID = "2026-11-30a";
+    const BUILD_ID = "2026-12-13a";
     // Today's local date, YYYY-MM-DD. Logic.localDate() is this.
     function date() {
         var i = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
@@ -47,7 +47,12 @@ module Body {
     function history(kind, since) {
         try {
             if (!(Toybox has :SensorHistory)) { return null; }
-            var opt = { :period => new Time.Duration(Time.now().value() - since + 60), :order => SensorHistory.ORDER_OLDEST_FIRST };
+            // Never a tiny window: seconds after midnight a 67 s period made
+            // getBodyBatteryHistory throw an uncatchable Invalid Value
+            // (2026-12-10 00:00:07). Older samples are dropped below anyway.
+            var span = Time.now().value() - since + 60;
+            if (span < 3600) { span = 3600; }
+            var opt = { :period => new Time.Duration(span), :order => SensorHistory.ORDER_OLDEST_FIRST };
             var it = null;
             if (kind == 0 && SensorHistory has :getBodyBatteryHistory) { it = SensorHistory.getBodyBatteryHistory(opt); }
             else if (kind == 1 && SensorHistory has :getStressHistory) { it = SensorHistory.getStressHistory(opt); }

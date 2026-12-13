@@ -162,6 +162,16 @@ module Workout {
 
     function blindReps() { return cur != null && cur["blind"] == true; }
 
+    // GRIND marks a lift `auto: 0` when the counter has never counted it on
+    // this algorithm (migration 91). Its sets skip the end-of-set check and go
+    // straight to review; the motion is still recorded for the lab. A
+    // hand-count check still runs the check, since that is what it measures.
+    function quietReps() {
+        if (blindReps() || cur == null) { return false; }
+        var e = ex();
+        return e != null && e["auto"] instanceof Lang.Number && e["auto"] == 0;
+    }
+
     function endSetMotion() {
         cur["setEnd"] = now();
         Reps.captureEnd = System.getTimer();
@@ -174,6 +184,7 @@ module Workout {
         cur["reviewAuto"] = blindReps() ? null : offered;
         if (offered == null) {
             cur["noAuto"] = !Reps.enabled() ? "disabled" :
+                quietReps() ? "quiet" :
                 Reps.manual ? "manual_takeover" :
                 Reps.interrupted ? "sensor_gap" :
                 Reps.clipped ? "window_clipped" :

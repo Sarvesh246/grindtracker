@@ -117,6 +117,7 @@ so pasting a migration records it. Copy that line into every new migration —
 | [88-session-guard-fix.sql](sql/88-session-guard-fix.sql) | 88 | **Applied 2026-11-26.** Fixes `grind_guard_session_write`, which let every REST caller through (PostgREST's `session_user` is `authenticator`, never equal to `current_user`), so anyone could insert pre-completed sessions and farm leaderboard XP. Also drops DELETE on `user_stats` and EXECUTE on trigger functions. |
 | [89-watch-workout-receipts.sql](sql/89-watch-workout-receipts.sql) | 89 | Garmin workout receipts, unit-specific weight increments, previous working sets, measured rest, and workout delivery diagnostics. Apply before deploying the watch API. |
 | [90-watch-load-progression.sql](sql/90-watch-load-progression.sql) | 90 | `watch_today_context` adds each exercise's working sets from its last two sessions (`recent`) so `/today` can offer the next load once it's been earned. Safe in either order: the API ignores a missing `recent`. |
+| [91-watch-rep-quiet.sql](sql/91-watch-rep-quiet.sql) | 91 | `watch_rep_quiet(user, algo)`: exercises the rep counter has never counted on the current algorithm, which `/today` marks `auto: 0` so the watch skips the end-of-set wait. Service role only. |
 See also [PUSH.md](PUSH.md) for VAPID keys, Vercel env, and cron setup.
 See [COACH.md](COACH.md) for Gemini env, rate limits, `/api/coach/chat`, and
 confirm-before-apply Coach actions (`docs/sql/36-coach-actions.sql`).

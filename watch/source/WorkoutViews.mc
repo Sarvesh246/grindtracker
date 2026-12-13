@@ -178,7 +178,7 @@ class SetDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         Workout.endSetMotion();
-        if (!Reps.checkFinalCount()) {
+        if (Workout.quietReps() || !Reps.checkFinalCount()) {
             Workout.reviewSet(Reps.countSettled ? Reps.offer() : null);
         }
         WatchUi.requestUpdate();

@@ -162,6 +162,10 @@ status }`, the usual readiness-check range in ms (null until 5 mornings), and
 advice fired, else null. Each exercise may carry `tune`, the rep counter
 settings learned from the user's own sets of it (`ac`, `cv`, `swing`, `lag`;
 only valid, in-range keys; absent = defaults). See `src/lib/reps/tuning.ts`.
+An exercise may also carry `auto: 0` when the counter has never counted it on
+the current algorithm (migration 91: 6+ of its last 9 recorded sets, none with a
+count). The watch then reviews each set at once with manual reps instead of
+waiting up to 3.5 s for a check, and still records the motion for the lab.
 
 ## POST /sessions
 
