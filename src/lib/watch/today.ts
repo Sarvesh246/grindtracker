@@ -2,6 +2,7 @@ import type { UserRotation } from '@/lib/types'
 import { LBS_PER_KG } from '@/lib/utils/units'
 import { formatDayType } from '@/lib/utils/formatting'
 import { rotationStateFrom } from '@/lib/utils/rotationStore'
+import { getLoadSuggestion } from '@/lib/utils/loadProgression'
 
 /**
  * GET /api/watch/v1/today — turn the rows `watch_today_context` returns into
@@ -27,7 +28,20 @@ export interface TodayContextExercise {
   last_reps?: number | null
   watch_step_lbs?: number | null
   watch_step_kg?: number | null
+  /** Working sets of the last two completed sessions with this exercise,
+   *  newest first (migration 90). Absent before it's applied. */
+  recent?: RecentSet[][] | null
 }
+
+interface RecentSet {
+  set_number: number
+  weight: number | null
+  reps: number | null
+  is_skipped: boolean
+}
+
+/** Default raise when neither the exercise nor the profile sets a watch step. */
+const DEFAULT_STEP = { lbs: 5, kg: 2.5 } as const
 
 export interface TodayContext {
   local_date: string
@@ -132,13 +146,22 @@ export function buildTodayPayload(
       const lbs = e.weight_target ?? e.last_weight
       const inUnit = (weight: number) => round1(unit === 'kg' ? Number(weight) / LBS_PER_KG : Number(weight))
       const step = (unit === 'kg' ? e.watch_step_kg : e.watch_step_lbs) ?? ctx.watch_steps?.[unit]
+      // Double progression: once the last session earned it, offer the next
+      // load up by one watch step. The watch still shows Last, so the raise is
+      // visible, and DOWN takes it back.
+      const earned = e.recent?.[0]
+        ? getLoadSuggestion(e, e.recent[0], e.recent[1])
+        : null
+      const weight = earned
+        ? round1(inUnit(earned.weight) + Number(step ?? DEFAULT_STEP[unit]))
+        : lbs == null ? null : inUnit(lbs)
       return {
         id: e.id,
         name: e.name.length > MAX_NAME_CHARS ? e.name.slice(0, MAX_NAME_CHARS - 1) + '…' : e.name,
         sets: e.sets_target,
         reps,
         reps_max: repsMax,
-        weight: lbs == null ? null : inUnit(lbs),
+        weight,
         rest: e.rest_seconds ?? null,
         ...(step != null ? { step } : {}),
         ...(e.last_weight != null && e.last_reps != null ? { last: [inUnit(e.last_weight), e.last_reps] } : {}),

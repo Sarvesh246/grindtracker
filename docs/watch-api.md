@@ -131,7 +131,7 @@ are sent, which keeps the payload small.
 | `sets` | int | Target sets. |
 | `reps` | int \| null | Target reps, or the low end of a range; null for non-numeric targets ("AMRAP"). |
 | `reps_max` | int \| null | High end of a range ("8-12" → 12), else null. |
-| `weight` | number \| null | In `unit`, 0.1 precision. The exercise's target weight, else the last weight used; null if neither. |
+| `weight` | number \| null | In `unit`, 0.1 precision. The exercise's target weight, else the last weight used; null if neither. When the last session earned a raise (`src/lib/utils/loadProgression.ts`: every set at the top load reached the top of the rep range, or a fixed target was hit at one load twice in a row), it's that load plus one `step` (default 5 lbs / 2.5 kg). Needs migration 90; without it the plan falls back to the plain prefill. |
 | `rest` | int \| null | Seconds after a working set; null = use the watch's default. |
 
 `200` with nothing planned:

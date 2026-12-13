@@ -1,4 +1,13 @@
 import { getLoadSuggestion, type LoadSuggestion } from '@/lib/utils/loadProgression'
+
+type PreviousLog = {
+  exercise_id: string
+  set_number: number
+  weight: number | null
+  reps: number | null
+  is_skipped: boolean
+  is_warmup: boolean
+}
 import { performance as serverClock } from 'node:perf_hooks'
 import { cookies } from 'next/headers'
 import { enabledDayKeys } from '@/lib/utils/dayKeys'
@@ -158,6 +167,28 @@ export default async function HomePage() {
         .eq('session_id', lastSession.id)
         .order('created_at', { ascending: true })
     : Promise.resolve({ data: null })
+  // The same day's session before it: a fixed rep target ("3x12") only earns
+  // more weight once it's been hit at one load twice in a row.
+  const previousLogsPromise = lastSession && !demoMode
+    ? (async () => {
+        const { data: prior } = await supabase
+          .from('sessions')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('day_type', lastSession.day_type)
+          .not('completed_at', 'is', null)
+          .lt('completed_at', lastSession.completed_at)
+          .order('completed_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        if (!prior) return [] as PreviousLog[]
+        const { data } = await supabase
+          .from('session_logs')
+          .select('exercise_id, set_number, weight, reps, is_skipped, is_warmup')
+          .eq('session_id', prior.id)
+        return (data ?? []) as PreviousLog[]
+      })().catch(() => [] as PreviousLog[])
+    : Promise.resolve([] as PreviousLog[])
 
   let lastSessionLogs: { exercise_name: string; weight: number | null; sets: number; reps: number | null }[] = []
   const loadSuggestions: LoadSuggestion[] = []
@@ -205,8 +236,13 @@ export default async function HomePage() {
           entry.reps = log.reps
         }
       }
+      const previousSets = new Map<string, PreviousLog[]>()
+      for (const log of await previousLogsPromise) {
+        if (log.is_warmup) continue
+        previousSets.set(log.exercise_id, [...(previousSets.get(log.exercise_id) ?? []), log])
+      }
       for (const [id, exercise] of exercisePlans) {
-        const suggestion = getLoadSuggestion(exercise, workingSets.get(id) ?? [])
+        const suggestion = getLoadSuggestion(exercise, workingSets.get(id) ?? [], previousSets.get(id))
         if (suggestion) loadSuggestions.push(suggestion)
       }
 

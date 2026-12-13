@@ -339,6 +339,32 @@ describe('GET /today payload', () => {
     assert.equal(p.workout.exercises[0].weight, 102.1)
   })
 
+  it('raises the prefill by one step once the last session earned it', () => {
+    const sets = (weight: number, reps: number[]) =>
+      reps.map((r, i) => ({ set_number: i + 1, weight, reps: r, is_skipped: false }))
+    const plan = ctx({
+      watch_steps: { lbs: 5, kg: 2.5 },
+      last_completion: { day: 'pull', completed_at: '2026-11-15T18:00:00Z' },
+      exercises: [
+        // Top of 8-12 on every set → 95 + 5.
+        ex({ id: 'a', sort_order: 0, last_weight: 95, last_reps: 12, recent: [sets(95, [12, 12, 12])] }),
+        // One set short of the ceiling → stays.
+        ex({ id: 'b', sort_order: 1, last_weight: 95, last_reps: 11, recent: [sets(95, [12, 12, 11])] }),
+        // Fixed target hit twice at one load → raise by the exercise's own step.
+        ex({ id: 'c', sort_order: 2, reps_target: '12', last_weight: 37.5, last_reps: 12, watch_step_lbs: 2.5,
+          recent: [sets(37.5, [12, 12, 12]), sets(37.5, [12, 12, 12])] }),
+        // Fixed target hit once → stays.
+        ex({ id: 'd', sort_order: 3, reps_target: '12', last_weight: 40, last_reps: 12,
+          recent: [sets(40, [12, 12, 12]), sets(35, [12, 12, 12])] }),
+      ],
+    })
+    const lbs = buildTodayPayload(plan, 'lbs').workout!.exercises
+    assert.deepEqual(lbs.map(e => [e.id, e.weight, e.last]), [
+      ['a', 100, [95, 12]], ['b', 95, [95, 11]], ['c', 40, [37.5, 12]], ['d', 40, [40, 12]],
+    ])
+    assert.equal(buildTodayPayload(plan, 'kg').workout!.exercises[0].weight, 45.6)
+  })
+
   it('applies the active unit increment and preserves prior results separately from the target', () => {
     const settings = ctx({
       watch_steps: { lbs: 2.5, kg: 2.5 },

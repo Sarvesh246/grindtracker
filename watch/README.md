@@ -79,6 +79,9 @@ one segment per planned set, so you can count what's left at a glance. A
 weight of 0 shows as BW (bodyweight).
 Before the first set, **Last** shows your final working set from the latest completed
 workout for that exercise. The planned weight and rep target still prefill the set.
+When the last session cleared the top of the rep range on every set at its
+load (or hit a fixed target like 3x12 at one load twice running), the weight
+prefills one step heavier than Last. Press DOWN if today isn't the day.
 Set your UP/DOWN weight increments in GRIND → Settings → Watch & Health.
 An exercise can override either increment in its edit form. Refresh the watch to
 download changed settings.
